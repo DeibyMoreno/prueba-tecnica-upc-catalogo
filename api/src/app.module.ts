@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { LoadModule } from './load/load.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { UsersModule } from './users/users.module.js';
 
 function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
   const databaseUrl = config.DATABASE_URL;
@@ -36,6 +37,7 @@ function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
     }),
     PrismaModule,
     LoadModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [
