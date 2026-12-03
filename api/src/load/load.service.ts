@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { writeCatalog, type EntityCounts } from './catalog-writer.js';
 import { parseCsvFile } from './csv-parser.js';
+import { writeProducts, type ProductCounts } from './product-writer.js';
 import { processRows } from './row-processor.js';
 import type { ProcessedRow } from './types.js';
 
@@ -24,6 +25,7 @@ export interface LoadSummary {
   };
   categories: EntityCounts;
   subcategories: EntityCounts;
+  products: ProductCounts;
 }
 
 @Injectable()
@@ -40,17 +42,24 @@ export class LoadService {
     const csvPath = this.resolveCsvPath();
     const rows = processRows(parseCsvFile(csvPath));
 
-    const { categories, subcategories } = await this.prisma.$transaction(
-      async (tx) => {
-        const catalog = await writeCatalog(tx, rows);
+    const { categories, subcategories, products } =
+      await this.prisma.$transaction(
+        async (tx) => {
+          const catalog = await writeCatalog(tx, rows);
+          const productResult = await writeProducts(
+            tx,
+            rows,
+            catalog.subCategoryIds,
+          );
 
-        return {
-          categories: catalog.categories,
-          subcategories: catalog.subcategories,
-        };
-      },
-      { maxWait: 10_000, timeout: 60_000 },
-    );
+          return {
+            categories: catalog.categories,
+            subcategories: catalog.subcategories,
+            products: productResult.counts,
+          };
+        },
+        { maxWait: 10_000, timeout: 60_000 },
+      );
 
     const finishedAt = new Date();
     const summary: LoadSummary = {
@@ -62,6 +71,7 @@ export class LoadService {
       rows: summarizeRows(rows),
       categories,
       subcategories,
+      products,
     };
 
     this.logger.log(`CSV: ${csvPath}`);
@@ -69,7 +79,7 @@ export class LoadService {
       `Filas: ${summary.rows.total} total | ${summary.rows.loaded} loaded | ${summary.rows.corrected} corrected | ${summary.rows.rejected} rejected`,
     );
     this.logger.log(
-      `Catálogo: ${summary.categories.total} categorías (${summary.categories.created} nuevas), ${summary.subcategories.total} subcategorías (${summary.subcategories.created} nuevas)`,
+      `Catálogo: ${summary.categories.total} categorías (${summary.categories.created} nuevas), ${summary.subcategories.total} subcategorías (${summary.subcategories.created} nuevas), ${summary.products.total} productos (${summary.products.created} nuevos, ${summary.products.updated} actualizados, ${summary.products.unchanged} sin cambios)`,
     );
     this.logger.log(`Carga completada en ${summary.durationMs} ms`);
 
