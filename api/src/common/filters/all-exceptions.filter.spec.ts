@@ -4,13 +4,17 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { vi } from 'vitest';
+import { vi, type MockInstance } from 'vitest';
 import { AllExceptionsFilter } from './all-exceptions.filter.js';
 
-function createHost() {
+function createHost(
+  request: { url: string; path?: string; method: string } = {
+    url: '/products',
+    method: 'POST',
+  },
+) {
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ json });
-  const request = { url: '/products', method: 'POST' };
   const host = {
     switchToHttp: () => ({
       getResponse: () => ({ status }),
@@ -23,9 +27,12 @@ function createHost() {
 
 describe('AllExceptionsFilter', () => {
   const filter = new AllExceptionsFilter();
+  let errorSpy: MockInstance<typeof Logger.prototype.error>;
 
   beforeEach(() => {
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    errorSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
   });
 
   it('returns the technical details for unknown errors', () => {
@@ -49,6 +56,29 @@ describe('AllExceptionsFilter', () => {
         }),
       }),
     );
+  });
+
+  it('redacts the query string from the path and the error log', () => {
+    const { host, json, status } = createHost({
+      url: '/auth/login?username=admin%40prueba.local&password=Admin123%21',
+      method: 'GET',
+    });
+    errorSpy.mockClear();
+
+    filter.catch(new Error('boom'), host);
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: '/auth/login',
+      }),
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('GET /auth/login -> 500'),
+      expect.anything(),
+    );
+    const [logMessage] = errorSpy.mock.calls[0];
+    expect(String(logMessage)).not.toContain('password');
   });
 
   it('preserves the original HttpException response', () => {

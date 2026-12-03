@@ -17,6 +17,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
+    const path = request.path ?? request.url.split('?')[0];
 
     const isHttpException = exception instanceof HttpException;
     const statusCode = isHttpException
@@ -32,7 +33,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (!isHttpException) {
       this.logger.error(
-        `${request.method} ${request.url} -> ${statusCode}`,
+        `${request.method} ${path} -> ${statusCode}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
@@ -42,7 +43,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error,
       message,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
       method: request.method,
       details,
     });
