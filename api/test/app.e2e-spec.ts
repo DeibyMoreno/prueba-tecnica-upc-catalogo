@@ -20,7 +20,14 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          status: 'ok',
+          service: 'productos-upc-api',
+        });
+        expect(typeof res.body.timestamp).toBe('string');
+        expect(Number.isNaN(Date.parse(res.body.timestamp))).toBe(false);
+      });
   });
 
   afterEach(async () => {
