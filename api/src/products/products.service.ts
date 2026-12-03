@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   serializeProduct,
   type ProductResponse,
@@ -34,5 +34,18 @@ export class ProductsService {
     });
 
     return products.map((product) => serializeProduct(product));
+  }
+
+  async findById(id: number): Promise<ProductResponse> {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: productSelect,
+    });
+
+    if (product === null) {
+      throw new NotFoundException(`Producto ${id} no encontrado`);
+    }
+
+    return serializeProduct(product);
   }
 }
