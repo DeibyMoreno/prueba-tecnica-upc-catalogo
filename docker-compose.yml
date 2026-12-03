@@ -46,6 +46,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-productos_upc}
       PORT: 3000
+      CSV_PATH: /app/data/productos.csv
+    volumes:
+      - ./data:/app/data:ro
     ports:
       - "3000:3000"
     command: >
