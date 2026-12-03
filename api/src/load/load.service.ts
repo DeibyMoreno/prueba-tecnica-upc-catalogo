@@ -6,6 +6,7 @@ import { writeCatalog, type EntityCounts } from './catalog-writer.js';
 import { parseCsvFile } from './csv-parser.js';
 import { writeProducts, type ProductCounts } from './product-writer.js';
 import { processRows } from './row-processor.js';
+import { seedUsers, type UserSeedResult } from './user-seeder.js';
 import type { ProcessedRow } from './types.js';
 
 const DEFAULT_CSV_PATH = '../data/productos.csv';
@@ -26,6 +27,7 @@ export interface LoadSummary {
   categories: EntityCounts;
   subcategories: EntityCounts;
   products: ProductCounts;
+  users: UserSeedResult;
 }
 
 @Injectable()
@@ -42,7 +44,7 @@ export class LoadService {
     const csvPath = this.resolveCsvPath();
     const rows = processRows(parseCsvFile(csvPath));
 
-    const { categories, subcategories, products } =
+    const { categories, subcategories, products, users } =
       await this.prisma.$transaction(
         async (tx) => {
           const catalog = await writeCatalog(tx, rows);
@@ -51,11 +53,13 @@ export class LoadService {
             rows,
             catalog.subCategoryIds,
           );
+          const userResult = await seedUsers(tx);
 
           return {
             categories: catalog.categories,
             subcategories: catalog.subcategories,
             products: productResult.counts,
+            users: userResult,
           };
         },
         { maxWait: 10_000, timeout: 60_000 },
@@ -72,6 +76,7 @@ export class LoadService {
       categories,
       subcategories,
       products,
+      users,
     };
 
     this.logger.log(`CSV: ${csvPath}`);
@@ -80,6 +85,9 @@ export class LoadService {
     );
     this.logger.log(
       `Catálogo: ${summary.categories.total} categorías (${summary.categories.created} nuevas), ${summary.subcategories.total} subcategorías (${summary.subcategories.created} nuevas), ${summary.products.total} productos (${summary.products.created} nuevos, ${summary.products.updated} actualizados, ${summary.products.unchanged} sin cambios)`,
+    );
+    this.logger.log(
+      `Usuarios: ${summary.users.created} nuevos, ${summary.users.updated} actualizados, ${summary.users.unchanged} sin cambios`,
     );
     this.logger.log(`Carga completada en ${summary.durationMs} ms`);
 
