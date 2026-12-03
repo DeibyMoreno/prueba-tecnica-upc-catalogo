@@ -6,3 +6,83 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  admin
+  manager
+}
+
+enum ImportRowStatus {
+  pending
+  loaded
+  corrected
+  rejected
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  code          String        @unique
+  subCategories SubCategory[]
+
+  @@map("categories")
+}
+
+model SubCategory {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  categoryId Int       @map("category_id")
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products   Product[]
+
+  @@index([categoryId])
+  @@map("subcategories")
+}
+
+model Product {
+  id             Int            @id @default(autoincrement())
+  upcCode        BigInt         @unique @map("upc_code")
+  upcDescription String?        @map("upc_description")
+  sourceId       Int?           @map("source_id")
+  subCategoryId  Int            @map("sub_category_id")
+  subCategory    SubCategory    @relation(fields: [subCategoryId], references: [id], onDelete: Restrict)
+  dateAdded      DateTime?      @map("date_added") @db.Timestamptz(6)
+  updatedDate    DateTime?      @map("updated_date") @db.Timestamptz(6)
+  addedBy        String?        @map("added_by")
+  modifiedBy     String?        @map("modified_by")
+  importRow      CsvImportRow?
+
+  @@index([subCategoryId])
+  @@map("products")
+}
+
+model User {
+  id       Int    @id @default(autoincrement())
+  username String @unique
+  password String
+  role     Role
+
+  @@map("users")
+}
+
+model CsvImportRow {
+  id                 Int             @id @default(autoincrement())
+  rowNumber          Int             @unique @map("row_number")
+  sourceId           Int?            @map("source_id")
+  upcDescriptionRaw  String?         @map("upc_description_raw")
+  upcCodeRaw         String?         @map("upc_code_raw")
+  categoryCodeRaw    String?         @map("category_code_raw")
+  subCategoryCodeRaw String?         @map("sub_category_code_raw")
+  dateAddedRaw       String?         @map("date_added_raw")
+  updatedDateRaw     String?         @map("updated_date_raw")
+  addedByRaw         String?         @map("added_by_raw")
+  modifiedByRaw      String?         @map("modified_by_raw")
+  rawData            Json            @map("raw_data")
+  status             ImportRowStatus @default(pending)
+  reason             String?
+  productId          Int?            @unique @map("product_id")
+  product            Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  importedAt         DateTime        @default(now()) @map("imported_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("csv_import_rows")
+}
