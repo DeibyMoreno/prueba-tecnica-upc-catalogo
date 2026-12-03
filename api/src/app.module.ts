@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { resolve } from 'node:path';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 
 function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
   const databaseUrl = config.DATABASE_URL;
@@ -32,6 +34,12 @@ function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
     }),
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+  ],
 })
 export class AppModule {}
