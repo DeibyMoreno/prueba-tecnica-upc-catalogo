@@ -4,6 +4,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { resolve } from 'node:path';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { LoadModule } from './load/load.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -38,6 +39,7 @@ function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
     PrismaModule,
     LoadModule,
     UsersModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [
