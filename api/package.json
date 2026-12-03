@@ -17,6 +17,8 @@
     "start:prod": "node dist/main",
     "dev": "nest start --watch",
     "predev": "npm run prisma:generate",
+    "preload:csv": "npm run prisma:generate",
+    "load:csv": "nest build && node dist/load/run-load.js",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
