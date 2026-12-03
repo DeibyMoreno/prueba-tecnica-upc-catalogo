@@ -35,6 +35,22 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  api:
+    build:
+      context: ./api
+      network: host
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             npm run dev"
 
 volumes:
   pgdata:

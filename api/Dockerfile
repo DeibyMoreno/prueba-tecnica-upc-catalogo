@@ -1,11 +1,13 @@
-FROM node:24-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
-COPY package.json ./
-RUN npm install
+COPY package*.json .npmrc ./
+RUN npm ci --no-audit --no-fund
 
 COPY . .
+
+RUN npx prisma generate
 
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
