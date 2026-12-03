@@ -41,6 +41,7 @@ export function normalizeCsvRecord(
     return {
       rowNumber,
       fields: record,
+      rawFields: record,
       rawLine: cleanedRawLine,
       reconstructed: false,
       error: null,
@@ -54,6 +55,7 @@ export function normalizeCsvRecord(
       return {
         rowNumber,
         fields: merged,
+        rawFields: record,
         rawLine: cleanedRawLine,
         reconstructed: true,
         error: null,
@@ -64,6 +66,7 @@ export function normalizeCsvRecord(
   return {
     rowNumber,
     fields: record,
+    rawFields: record,
     rawLine: cleanedRawLine,
     reconstructed: false,
     error: `Número de columnas inesperado (${record.length})`,

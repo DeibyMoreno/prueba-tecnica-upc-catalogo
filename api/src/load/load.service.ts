@@ -2,33 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { writeCatalog, type EntityCounts } from './catalog-writer.js';
+import { writeCatalog } from './catalog-writer.js';
 import { parseCsvFile } from './csv-parser.js';
-import { writeProducts, type ProductCounts } from './product-writer.js';
+import { writeProducts } from './product-writer.js';
 import { processRows } from './row-processor.js';
-import { seedUsers, type UserSeedResult } from './user-seeder.js';
-import type { ProcessedRow } from './types.js';
+import { writeStaging } from './staging-writer.js';
+import { buildSummary, type LoadSummary } from './summary.js';
+import { seedUsers } from './user-seeder.js';
 
 const DEFAULT_CSV_PATH = '../data/productos.csv';
-
-export interface LoadSummary {
-  ok: boolean;
-  csvPath: string;
-  startedAt: string;
-  finishedAt: string;
-  durationMs: number;
-  rows: {
-    total: number;
-    loaded: number;
-    corrected: number;
-    rejected: number;
-    pending: number;
-  };
-  categories: EntityCounts;
-  subcategories: EntityCounts;
-  products: ProductCounts;
-  users: UserSeedResult;
-}
 
 @Injectable()
 export class LoadService {
@@ -44,7 +26,7 @@ export class LoadService {
     const csvPath = this.resolveCsvPath();
     const rows = processRows(parseCsvFile(csvPath));
 
-    const { categories, subcategories, products, users } =
+    const { categories, subcategories, products, users, staging } =
       await this.prisma.$transaction(
         async (tx) => {
           const catalog = await writeCatalog(tx, rows);
@@ -54,30 +36,35 @@ export class LoadService {
             catalog.subCategoryIds,
           );
           const userResult = await seedUsers(tx);
+          const stagingResult = await writeStaging(
+            tx,
+            rows,
+            productResult.productIdsByRowNumber,
+          );
 
           return {
             categories: catalog.categories,
             subcategories: catalog.subcategories,
             products: productResult.counts,
             users: userResult,
+            staging: stagingResult,
           };
         },
         { maxWait: 10_000, timeout: 60_000 },
       );
 
     const finishedAt = new Date();
-    const summary: LoadSummary = {
-      ok: true,
+    const summary = buildSummary({
       csvPath,
-      startedAt: startedAt.toISOString(),
-      finishedAt: finishedAt.toISOString(),
-      durationMs: finishedAt.getTime() - startedAt.getTime(),
-      rows: summarizeRows(rows),
+      startedAt,
+      finishedAt,
+      rows,
+      staging,
       categories,
       subcategories,
       products,
       users,
-    };
+    });
 
     this.logger.log(`CSV: ${csvPath}`);
     this.logger.log(
@@ -100,26 +87,4 @@ export class LoadService {
 
     return resolve(process.cwd(), configuredPath);
   }
-}
-
-function summarizeRows(rows: ProcessedRow[]): LoadSummary['rows'] {
-  const summary: LoadSummary['rows'] = {
-    total: rows.length,
-    loaded: 0,
-    corrected: 0,
-    rejected: 0,
-    pending: 0,
-  };
-
-  for (const row of rows) {
-    if (row.status === 'loaded') {
-      summary.loaded += 1;
-    } else if (row.status === 'corrected') {
-      summary.corrected += 1;
-    } else {
-      summary.rejected += 1;
-    }
-  }
-
-  return summary;
 }

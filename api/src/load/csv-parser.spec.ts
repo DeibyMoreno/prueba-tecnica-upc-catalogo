@@ -50,6 +50,9 @@ describe('csv-parser', () => {
     expect(row?.fields[0]).toBe('118');
     expect(row?.fields[1]).toBe('Cereal Maíz Azucarado 500g, Pack 2');
     expect(row?.fields[2]).toBe('930103105183');
+    expect(row?.rawFields).toHaveLength(10);
+    expect(row?.rawFields[1]).toBe('Cereal Maíz Azucarado 500g');
+    expect(row?.rawFields[2]).toBe(' Pack 2');
   });
 
   it('rejects a 10-field row that cannot be reconstructed safely', () => {

@@ -3,6 +3,7 @@ export type RowStatus = 'loaded' | 'corrected' | 'rejected';
 export interface RawCsvRow {
   rowNumber: number;
   fields: string[];
+  rawFields: string[];
   rawLine: string;
   reconstructed: boolean;
   error: string | null;
@@ -13,6 +14,7 @@ export interface ProcessedRow {
   sourceId: number | null;
   raw: {
     fields: string[];
+    rawFields: string[];
     rawLine: string;
     reconstructed: boolean;
   };

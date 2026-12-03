@@ -177,6 +177,7 @@ function createProcessedRow(row: RawCsvRow): ProcessedRow {
     sourceId: null,
     raw: {
       fields: row.fields,
+      rawFields: row.rawFields,
       rawLine: row.rawLine,
       reconstructed: row.reconstructed,
     },
