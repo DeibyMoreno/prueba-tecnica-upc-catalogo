@@ -28,7 +28,8 @@ export class ProductWriteDto {
       return value;
     }
 
-    return value.trim() === '' ? null : value;
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
   })
   @IsOptional()
   @IsString({ message: 'upcDescription debe ser texto' })
