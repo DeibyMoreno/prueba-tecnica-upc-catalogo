@@ -5,10 +5,12 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Put,
 } from '@nestjs/common';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import type { ProductResponse } from '../common/serializers/product.serializer.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
+import { UpdateProductDto } from './dto/update-product.dto.js';
 import { ProductsService } from './products.service.js';
 
 @Controller('products')
@@ -31,5 +33,14 @@ export class ProductsController {
   @Roles('admin')
   create(@Body() dto: CreateProductDto): Promise<ProductResponse> {
     return this.productsService.create(dto);
+  }
+
+  @Put(':id')
+  @Roles('admin')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateProductDto,
+  ): Promise<ProductResponse> {
+    return this.productsService.update(id, dto);
   }
 }

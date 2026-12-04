@@ -11,6 +11,7 @@ import {
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateProductDto } from './dto/create-product.dto.js';
+import type { UpdateProductDto } from './dto/update-product.dto.js';
 
 const productSelect = {
   id: true,
@@ -87,15 +88,82 @@ export class ProductsService {
 
       return serializeProduct(product);
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      this.rethrowPrismaError(error, dto.upcCode);
+    }
+  }
+
+  async update(id: number, dto: UpdateProductDto): Promise<ProductResponse> {
+    const existing = await this.prisma.product.findUnique({
+      where: { id },
+      select: { id: true, upcCode: true },
+    });
+
+    if (existing === null) {
+      throw new NotFoundException(`Producto ${id} no encontrado`);
+    }
+
+    const subCategoryId = await this.resolveSubCategoryId(
+      dto.categoryCode,
+      dto.subCategoryCode,
+    );
+    const upcCode = BigInt(dto.upcCode);
+
+    if (upcCode !== existing.upcCode) {
+      const duplicate = await this.prisma.product.findUnique({
+        where: { upcCode },
+        select: { id: true },
+      });
+
+      if (duplicate !== null && duplicate.id !== id) {
         throw new ConflictException(`El upcCode ${dto.upcCode} ya existe`);
       }
-
-      throw error;
     }
+
+    try {
+      const product = await this.prisma.product.update({
+        where: { id },
+        data: {
+          upcCode,
+          subCategoryId,
+          ...(dto.upcDescription !== undefined
+            ? { upcDescription: dto.upcDescription }
+            : {}),
+          ...(dto.dateAdded !== undefined
+            ? { dateAdded: toDate(dto.dateAdded) }
+            : {}),
+          ...(dto.updatedDate !== undefined
+            ? { updatedDate: toDate(dto.updatedDate) }
+            : {}),
+          ...(dto.addedBy !== undefined ? { addedBy: dto.addedBy } : {}),
+          ...(dto.modifiedBy !== undefined
+            ? { modifiedBy: dto.modifiedBy }
+            : {}),
+        },
+        select: productSelect,
+      });
+
+      return serializeProduct(product);
+    } catch (error) {
+      this.rethrowPrismaError(error, dto.upcCode, id);
+    }
+  }
+
+  private rethrowPrismaError(
+    error: unknown,
+    upcCode: string,
+    id?: number,
+  ): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        throw new ConflictException(`El upcCode ${upcCode} ya existe`);
+      }
+
+      if (error.code === 'P2025' && id !== undefined) {
+        throw new NotFoundException(`Producto ${id} no encontrado`);
+      }
+    }
+
+    throw error;
   }
 
   private async resolveSubCategoryId(
