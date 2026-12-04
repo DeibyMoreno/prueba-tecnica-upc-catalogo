@@ -10,3 +10,15 @@ export function formatUtcIso(value: string | null | undefined): string | null {
   }
   return ISO_DATE_RE.test(value) ? value : null;
 }
+
+export function isRealUtcIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) {
+    return false;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+  const roundTrip = date.toISOString().replace(/\.\d{3}Z$/, "Z");
+  return roundTrip === value;
+}

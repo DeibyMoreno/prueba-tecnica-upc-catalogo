@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ProtectedGate } from "@/components/session/protected-gate";
 import { ProductsProvider } from "@/components/products/products-provider";
+import { CategoriesProvider } from "@/components/products/categories-provider";
 
 export default function ProtectedLayout({
   children,
@@ -9,7 +10,9 @@ export default function ProtectedLayout({
 }) {
   return (
     <ProductsProvider>
-      <ProtectedGate>{children}</ProtectedGate>
+      <CategoriesProvider>
+        <ProtectedGate>{children}</ProtectedGate>
+      </CategoriesProvider>
     </ProductsProvider>
   );
 }

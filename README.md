@@ -607,16 +607,29 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - Un 401 en una ruta protegida limpia la sesión y redirige a `/login`; un 403 muestra el mensaje y conserva la sesión.
 - El Front no guarda ni registra usuario/contraseña. El login por GET sí expone la contraseña en la URL, el historial y la pestaña de red.
 - El Front envía `X-Jwt-Secret` y `cache: "no-store"` en sus peticiones; el login no envía `Authorization`.
-- La pantalla `/products` actual es temporal y solo verifica el flujo de autenticación; el listado llega en el plan 10.
+- `/products` es el listado (plan 10) y `/products/[id]` el detalle; ambos leen de la API con el token de la sesión.
 - Se sustituyó la decisión del plan 09 “sin librerías de UI”: ahora shadcn/ui (Radix), Sonner, React Hook Form y Zod. El login se migró a React Hook Form + Zod conservando el 401 inline, `encodeURIComponent`, el estado de carga y la redirección.
 - Los tokens del plan 09 se conservan; las variables semánticas de shadcn (`--background`, `--primary`, `--border`, etc.) se mapean sobre esa paleta. No hay modo oscuro: `color-scheme: light` y el `Toaster` usa `theme="light"`.
 - Los errores de campo y el 401 del login se muestran inline y accesibles (`aria-live`); los éxitos y los errores de red/inesperados usan toasts de Sonner.
-- `role-badge` se conserva hasta que se añada `badge` de shadcn en el plan 11. El diálogo de confirmación y el `select` también quedan para ese plan; la `Table` de shadcn la añadió el plan 10.
+- `role-badge` se conserva (`badge` de shadcn sigue pendiente); el `select` de shadcn se añadió en el plan 11 para categoría/subcategoría; el diálogo de confirmación de borrado queda fuera del alcance de este plan.
 - La tabla (`/products`) y la página de detalle (`/products/[id]`) son el plan 10 implementado: 112 productos sin paginación, UPC como string de 12 dígitos con ceros a la izquierda, fechas ISO UTC sin milisegundos, nulos como `—` en la tabla y "Sin valor" en el detalle.
 - `useProducts()` cachea el listado en memoria mientras la zona privada esté montada; se vacía al recargar. El plan 11 invalidará con `refresh()` tras cada escritura.
 - `:id` no numérico en `/products/[id]` se trata como "no encontrado" en cliente, sin fetch; un id entero inexistente devuelve el mensaje exacto de la API.
 - El manager ve el mismo listado y detalle que el admin; `ProductActions` devuelve `null` para evitar un hueco vacío. La API sigue siendo la autoridad (el manager recibe 403 si intenta escribir).
 - Un fallo posterior a la primera carga conserva los datos en caché y los muestra; el `Alert` aparece en la página con botón Reintentar.
+
+### Supuestos de crear y editar productos
+
+- Crear y editar comparten un único `ProductForm` (`mode: "create" | "edit"`); no se duplica el formulario.
+- El UPC se envía como string de 12 dígitos (`/^\d{12}$/`); el formulario nunca lo convierte a número (se perderían los ceros iniciales).
+- UPC duplicado: el formulario lo detecta contra `useProducts().getCachedList()` antes de enviar (ignorando el propio producto al editar) y además maneja el 409 de la API mostrando el mensaje exacto en el campo `upcCode`.
+- El token de `POST`/`PUT` viaja en `body.token`, que inyecta el cliente de API; el formulario no lo añade.
+- Las categorías se cargan una vez por montaje de la zona privada y las subcategorías se piden on-demand y se cachean por código. Al cambiar la categoría se recargan solo sus subcategorías y se limpia la subcategoría previa.
+- Auditoría: el formulario muestra y envía `dateAdded`, `addedBy`, `updatedDate` y `modifiedBy`. Al crear se inicializan con la fecha UTC actual sin milisegundos y el usuario de la sesión; al editar, `updatedDate` y `modifiedBy` se actualizan. Las fechas usan `YYYY-MM-DDTHH:mm:ssZ`.
+- Los cuatro campos de auditoría son de solo lectura en el formulario.
+- Solo el admin ve los botones `Nuevo producto` (listado) y `Editar` (detalle); un manager que entra por URL a `/products/new` o `/products/[id]/edit` se redirige a `/products`. La API sigue respondiendo 403 como última barrera.
+- Errores 400/409 con campo se muestran en el campo (`applyApiFieldError`); 403/404/500 y los de red usan toast; un 401 lo maneja el cliente (logout + redirección).
+- Al guardar con éxito: toast, `refresh()` del listado y vuelta a `/products`.
 
 ## Supuestos y decisiones del modelo de datos
 

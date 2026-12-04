@@ -83,3 +83,10 @@ export interface Product {
   modifiedBy: string | null;
   sourceId: number | null;
 }
+
+export interface Category {
+  code: string;
+  name: string;
+}
+
+export type Subcategory = Category;
