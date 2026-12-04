@@ -1,6 +1,6 @@
 # Prueba Técnica – Catálogo de Productos UPC
 
-API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV y la autenticación JWT. El CRUD de productos se implementa en una etapa posterior.
+API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV y la autenticación JWT. Incluye los endpoints de lectura de catálogo y productos; la escritura (crear, editar, eliminar) se implementará en una etapa posterior.
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
@@ -11,17 +11,19 @@ Las instrucciones completas, historias de usuario y criterios de evaluación est
 - El modelo de datos y la migración inicial (`init_catalog`) ya están aplicados.
 - La carga inicial del CSV está implementada (`npm run load:csv`): catálogo, productos, usuarios y staging.
 - La autenticación JWT está implementada: `GET /auth/login` y `GET /auth/me`.
-- Todavía no hay endpoints de productos ni de catálogo.
+- Los endpoints de lectura están implementados: `GET /categories`, `GET /categories/:categoryCode/subcategories`, `GET /products` y `GET /products/:id`.
+- La creación de productos está implementada: `POST /products` (solo admin). La edición (`PUT`) y la eliminación (`GET /products/:id/delete`) quedan pendientes.
+- `RolesGuard` y `@Roles` ya protegen la escritura; los GET siguen disponibles para admin y manager.
 
 ## Contenido del paquete
 
-| Archivo | Descripción |
-|---|---|
+| Archivo                           | Descripción                                                   |
+| --------------------------------- | ------------------------------------------------------------- |
 | `PruebaTecnica_Productos_UPC.pdf` | Instrucciones, historias de usuario y criterios de evaluación |
-| `data/productos.csv` | Datos para la carga inicial (120 filas) |
-| `api/` | API NestJS 12 + Prisma 7 |
-| `docker-compose.yml` | PostgreSQL 16 + API |
-| `.env.example` | Variables de entorno de referencia |
+| `data/productos.csv`              | Datos para la carga inicial (120 filas)                       |
+| `api/`                            | API NestJS 12 + Prisma 7                                      |
+| `docker-compose.yml`              | PostgreSQL 16 + API                                           |
+| `.env.example`                    | Variables de entorno de referencia                            |
 
 ## Requisitos
 
@@ -37,16 +39,16 @@ Copia el archivo de ejemplo antes de arrancar:
 cp .env.example .env
 ```
 
-| Variable | Descripción |
-|---|---|
-| `POSTGRES_DB` | Nombre de la base de datos (`productos_upc`) |
-| `POSTGRES_USER` | Usuario de PostgreSQL (`prueba`) |
-| `POSTGRES_PASSWORD` | Contraseña de PostgreSQL (`prueba123`) |
-| `POSTGRES_PORT` | Puerto publicado de PostgreSQL (`5432`) |
-| `DATABASE_URL` | Conexión usada por la API local y la CLI de Prisma |
-| `PORT` | Puerto de la API (`3000`) |
-| `CSV_PATH` | Ruta al CSV de carga inicial (`../data/productos.csv` en local; `/app/data/productos.csv` en Docker) |
-| `JWT_SECRET` | Secreto de referencia para el Front; la API no lo configura |
+| Variable            | Descripción                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `POSTGRES_DB`       | Nombre de la base de datos (`productos_upc`)                                                         |
+| `POSTGRES_USER`     | Usuario de PostgreSQL (`prueba`)                                                                     |
+| `POSTGRES_PASSWORD` | Contraseña de PostgreSQL (`prueba123`)                                                               |
+| `POSTGRES_PORT`     | Puerto publicado de PostgreSQL (`5432`)                                                              |
+| `DATABASE_URL`      | Conexión usada por la API local y la CLI de Prisma                                                   |
+| `PORT`              | Puerto de la API (`3000`)                                                                            |
+| `CSV_PATH`          | Ruta al CSV de carga inicial (`../data/productos.csv` en local; `/app/data/productos.csv` en Docker) |
+| `JWT_SECRET`        | Secreto de referencia para el Front; la API no lo configura                                          |
 
 Notas:
 
@@ -181,13 +183,13 @@ Los errores inesperados se devuelven en JSON con `statusCode`, `error`, `message
 
 ## Autenticación
 
-La API usa JWT firmado con **HS256**, incluye el rol del usuario y **no expira**. El secreto no vive en la API: el cliente lo envía en el header `X-Jwt-Secret` en cada request, incluido el login. En consultas el token va en `Authorization: Bearer <token>`; en crear/editar/eliminar irá en el body como `token` (se implementará con el CRUD).
+La API usa JWT firmado con **HS256**, incluye el rol del usuario y **no expira**. El secreto no vive en la API: el cliente lo envía en el header `X-Jwt-Secret` en cada request, incluido el login. En consultas el token va en `Authorization: Bearer <token>`; en `POST /products` va en el body como `token` (la edición y la eliminación se implementarán después).
 
 ### Credenciales de prueba
 
-| Usuario | Contraseña | Rol |
-|---|---|---|
-| `admin@prueba.local` | `Admin123!` | `admin` |
+| Usuario                | Contraseña    | Rol       |
+| ---------------------- | ------------- | --------- |
+| `admin@prueba.local`   | `Admin123!`   | `admin`   |
 | `manager@prueba.local` | `Manager123!` | `manager` |
 
 ### `GET /auth/login`
@@ -228,23 +230,176 @@ Respuesta:
 
 ### Errores de autenticación
 
-| Situación | Código | Mensaje |
-|---|---:|---|
-| Falta `username` o `password` | 400 | Validación de campos obligatorios |
-| Falta o vacío `X-Jwt-Secret` | 401 | `Falta el header X-Jwt-Secret` |
-| Usuario inexistente | 401 | `El usuario no existe` |
-| Contraseña incorrecta | 401 | `La contraseña es incorrecta` |
-| Ruta protegida sin token | 401 | `Token no proporcionado` |
-| Token mal formado o `Authorization` no Bearer | 401 | `Token mal formado` |
-| Firma inválida, otro secreto o algoritmo distinto de HS256 | 401 | `Token inválido` |
+| Situación                                                  | Código | Mensaje                           |
+| ---------------------------------------------------------- | -----: | --------------------------------- |
+| Falta `username` o `password`                              |    400 | Validación de campos obligatorios |
+| Falta o vacío `X-Jwt-Secret`                               |    401 | `Falta el header X-Jwt-Secret`    |
+| Usuario inexistente                                        |    401 | `El usuario no existe`            |
+| Contraseña incorrecta                                      |    401 | `La contraseña es incorrecta`     |
+| Ruta protegida sin token                                   |    401 | `Token no proporcionado`          |
+| Token mal formado o `Authorization` no Bearer              |    401 | `Token mal formado`               |
+| Firma inválida, otro secreto o algoritmo distinto de HS256 |    401 | `Token inválido`                  |
 
 `GET /` es público para verificar el estado. `GET /auth/me` es una ruta adicional de verificación; no forma parte del enunciado. Detalle de diseño en `ia/planes/04-plan-auth.md`.
+
+## Endpoints de catálogo y productos (solo lectura)
+
+Todos requieren `X-Jwt-Secret` y `Authorization: Bearer <token>`. Los roles `admin` y `manager` pueden consultarlos; el control de rol de escritura se implementará con el CRUD.
+
+```bash
+BASE=http://localhost:3000
+SECRET='cambia-este-secreto'
+TOKEN=$(curl -s -G "$BASE/auth/login" \
+  --data-urlencode 'username=admin@prueba.local' \
+  --data-urlencode 'password=Admin123!' \
+  -H "X-Jwt-Secret: $SECRET" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).accessToken')
+AUTH=(-H "X-Jwt-Secret: $SECRET" -H "Authorization: Bearer $TOKEN")
+```
+
+| Método | Ruta                                      | Descripción                       |
+| ------ | ----------------------------------------- | --------------------------------- |
+| GET    | `/categories`                             | Lista las categorías              |
+| GET    | `/categories/:categoryCode/subcategories` | Subcategorías de una categoría    |
+| GET    | `/products`                               | Lista completa de productos (112) |
+| GET    | `/products/:id`                           | Detalle de un producto            |
+
+### `GET /categories`
+
+```bash
+curl -s "$BASE/categories" "${AUTH[@]}"
+```
+
+```json
+[
+  { "code": "BEB", "name": "BEB" },
+  { "code": "LAC", "name": "LAC" },
+  { "code": "LIM", "name": "LIM" },
+  { "code": "PAN", "name": "PAN" },
+  { "code": "SNK", "name": "SNK" }
+]
+```
+
+`name` es igual a `code` porque el CSV no trae nombre de categoría.
+
+### `GET /categories/:categoryCode/subcategories`
+
+```bash
+curl -s "$BASE/categories/LAC/subcategories" "${AUTH[@]}"
+```
+
+```json
+[
+  { "code": "LAC-LEC", "name": "LAC-LEC" },
+  { "code": "LAC-QUE", "name": "LAC-QUE" },
+  { "code": "LAC-YOG", "name": "LAC-YOG" }
+]
+```
+
+La comparación no distingue mayúsculas (`/categories/lac/subcategories` devuelve lo mismo). Un código inexistente devuelve 404.
+
+### `GET /products`
+
+```bash
+curl -s "$BASE/products" "${AUTH[@]}"
+```
+
+Devuelve los **112 productos**, sin paginación, porque el Front necesita la lista completa para validar si un `upcCode` ya existe. Ejemplo de un elemento:
+
+```json
+{
+  "id": 3,
+  "upcCode": "795106933306",
+  "upcDescription": "Bebida Energizante Sin Azúcar 473ml Pack 6",
+  "categoryCode": "BEB",
+  "subCategoryCode": "BEB-ENE",
+  "dateAdded": "2025-11-26T17:03:38Z",
+  "updatedDate": "2025-11-30T17:03:38Z",
+  "addedBy": "dhernandez",
+  "modifiedBy": "kmartinez",
+  "sourceId": 1
+}
+```
+
+### `GET /products/:id`
+
+```bash
+PID=$(docker exec -i prueba-upc-db psql -U prueba -d productos_upc -Atc \
+  "select id from products where upc_code = 10433218194;")
+curl -s "$BASE/products/$PID" "${AUTH[@]}"
+```
+
+```json
+{
+  "id": 23,
+  "upcCode": "010433218194",
+  "upcDescription": "Agua Mineral 1.5L",
+  "categoryCode": "BEB",
+  "subCategoryCode": "BEB-AGU",
+  "dateAdded": "2026-03-10T15:20:00Z",
+  "updatedDate": "2026-04-02T18:45:00Z",
+  "addedBy": "mrivera",
+  "modifiedBy": "mrivera",
+  "sourceId": 102
+}
+```
+
+Un `:id` no entero devuelve 400; un id inexistente devuelve 404.
+
+### Contrato del producto
+
+| Campo             | Tipo           | Ejemplo                  | Regla                                           |
+| ----------------- | -------------- | ------------------------ | ----------------------------------------------- |
+| `id`              | number         | `23`                     | PK interna de `Product`; es el id de las rutas. |
+| `upcCode`         | string         | `"010433218194"`         | 12 dígitos con ceros a la izquierda.            |
+| `upcDescription`  | string \| null | `"Agua Mineral 1.5L"`    | Nulo si el CSV no traía descripción.            |
+| `categoryCode`    | string         | `"BEB"`                  | Derivado de `subCategory.category.code`.        |
+| `subCategoryCode` | string         | `"BEB-AGU"`              | `subCategory.code`.                             |
+| `dateAdded`       | string \| null | `"2026-03-10T15:20:00Z"` | UTC ISO 8601 sin milisegundos.                  |
+| `updatedDate`     | string \| null | `"2026-04-02T18:45:00Z"` | UTC ISO 8601 sin milisegundos.                  |
+| `addedBy`         | string \| null | `"mrivera"`              | Texto del CSV.                                  |
+| `modifiedBy`      | string \| null | `"mrivera"`              | Texto del CSV.                                  |
+| `sourceId`        | number \| null | `102`                    | Id del CSV; no es único y no se usa en rutas.   |
+
+Los campos nulos se devuelven como `null`, nunca se omite la clave. No se expone `CsvImportRow` ni `subCategoryId`.
+
+### Errores de lectura
+
+| Situación                      | Código | Mensaje                                          |
+| ------------------------------ | -----: | ------------------------------------------------ |
+| Falta o vacío `X-Jwt-Secret`   |    401 | `Falta el header X-Jwt-Secret`                   |
+| Ruta protegida sin token       |    401 | `Token no proporcionado`                         |
+| `:id` no entero (`abc`, `1.5`) |    400 | `Validation failed (numeric string is expected)` |
+| Producto inexistente           |    404 | `Producto <id> no encontrado`                    |
+| Categoría inexistente          |    404 | `Categoría <code> no encontrada`                 |
+
+### Conteos esperados
+
+| Consulta                                     |         Resultado |
+| -------------------------------------------- | ----------------: |
+| `GET /categories`                            |                 5 |
+| Subcategorías de BEB / LAC / LIM / PAN / SNK | 4 / 3 / 3 / 3 / 4 |
+| `GET /products`                              |               112 |
+
+Los 8 registros rechazados durante la carga no están en el catálogo; siguen en `csv_import_rows`.
+
+### Supuestos de lectura
+
+- El `id` público es la PK de `Product`; `sourceId` es el Id del CSV, no único, y solo se muestra como trazabilidad.
+- `GET /products` devuelve los 112 productos sin paginación.
+- `upcCode` se devuelve como string de 12 dígitos (`010433218194`).
+- Las fechas se devuelven en UTC con formato `YYYY-MM-DDTHH:mm:ssZ`, sin milisegundos; los nulos se devuelven como `null`.
+- Categorías y subcategorías se devuelven como `{ code, name }`; `name = code` porque el CSV no trae nombre.
+- La categoría de la URL se compara sin distinguir mayúsculas.
+- Un `:id` no entero devuelve 400; un producto o categoría inexistente devuelve 404.
+- Los endpoints de lectura requieren `X-Jwt-Secret` y `Authorization: Bearer`; admin y manager pueden consultarlos.
+- El serializador es la única frontera de salida del producto y evita el error de serialización de `BigInt`.
+- `CsvImportRow` no se expone por API.
 
 ## Supuestos del bootstrap
 
 - CORS está abierto a cualquier origen.
 - Los errores inesperados devuelven el mensaje técnico completo, incluido `stack`.
-- En consultas (GET) el token va en `Authorization: Bearer`; en crear/editar/eliminar irá en el body como `token` (cuando exista el CRUD). En `GET /products/:id/delete` irá en `Authorization`.
+- En consultas (GET) el token va en `Authorization: Bearer`; en `POST /products` va en el body como `token`. En la futura edición irá en el body y en `GET /products/:id/delete` en `Authorization`.
 - El secreto JWT se envía por el header `X-Jwt-Secret`; la API no lo configura.
 - El JWT se firma con HS256, incluye el `role` y no expira (`exp` ausente; `iat` automático).
 - El login es `GET` con usuario y contraseña en la query string; la contraseña puede quedar en el historial del navegador o en logs de proxies. Es una decisión intencional del cliente.
@@ -288,15 +443,15 @@ Decisiones aplicadas al modelo y al saneamiento del CSV (detalle completo en `ia
 - Si el Front omite fechas/auditoría al crear, la API usa valores por defecto; al editar, conserva los existentes. El formulario normal envía los cuatro campos.
 - Las contraseñas se guardan sin hash para que soporte pueda leerlas (requisito intencional del cliente). Es un riesgo de seguridad consciente.
 - `AddedBy`/`ModifiedBy` son textos del CSV y no tienen FK a `users`; los usuarios de autenticación son `admin@prueba.local` y `manager@prueba.local`.
-- `GET /products/:id` inexistente devuelve 404; una combinación categoría/subcategoría inválida devuelve 400; un UPC duplicado devuelve 409.
+- `GET /products/:id` inexistente devuelve 404. En el futuro CRUD, una combinación categoría/subcategoría inválida devolverá 400 y un UPC duplicado 409.
 - El CRUD de categorías/subcategorías está fuera de alcance; `onDelete: Restrict` impide borrar catálogo con dependencias.
 - La tabla `csv_import_rows` no se expone por API en el alcance obligatorio; es auditoría/soporte.
 - La migración no crea el seed de usuarios ni ejecuta el importador; eso lo hace el comando de carga.
 
 ## Fuera de alcance
 
-- `RolesGuard` y la restricción 403 para manager en crear/editar/eliminar.
-- CRUD de productos y consultas de categorías/subcategorías.
+- Edición y eliminación de productos (`PUT /products/:id`, `GET /products/:id/delete`).
+- CRUD de categorías/subcategorías.
 - Front Next.js.
 - Extras HU-E1 a HU-E3.
 
