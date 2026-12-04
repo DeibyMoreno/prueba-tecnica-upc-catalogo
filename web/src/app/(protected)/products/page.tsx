@@ -17,20 +17,20 @@ export default function ProductsPage() {
   const refreshError = error && list !== null ? error : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">
             Productos
           </h1>
-          <p className="mt-2 text-sm text-slate">
+          <p className="mt-1 text-sm text-slate">
             {list != null
-              ? `Tabla con ${list.length} productos · primera carga`
-              : "Cargando el catálogo…"}
+              ? `${list.length} productos en el catálogo`
+              : "Cargando catálogo…"}
           </p>
         </div>
         <CanWrite>
-          <Button asChild className="min-h-10">
+          <Button asChild>
             <Link href="/products/new">Nuevo producto</Link>
           </Button>
         </CanWrite>

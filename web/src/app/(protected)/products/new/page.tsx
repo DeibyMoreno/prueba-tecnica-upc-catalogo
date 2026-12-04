@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { ProductForm } from "@/components/products/product-form";
 import { useSession } from "@/components/session/session-provider";
-import { Card, CardContent } from "@/components/ui/card";
 import { useCanWrite } from "@/lib/auth/can-write";
 import { buildCreateDefaults } from "@/lib/format/audit";
 
@@ -35,26 +34,19 @@ export default function NewProductPage() {
     <div className="flex flex-col gap-6">
       <Breadcrumb />
       <section>
-        <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-steel">
-          NUEVO PRODUCTO
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-          Crear producto
+        <h1 className="text-xl font-semibold tracking-tight text-ink">
+          Nuevo producto
         </h1>
-        <p className="mt-2 text-sm text-slate">
+        <p className="mt-1 text-sm text-slate">
           Completa los datos del producto. El UPC debe tener 12 dígitos.
         </p>
       </section>
 
-      <Card>
-        <CardContent>
-          <ProductForm
-            mode="create"
-            initialValues={initialValues}
-            submitLabel="Crear producto"
-          />
-        </CardContent>
-      </Card>
+      <ProductForm
+        mode="create"
+        initialValues={initialValues}
+        submitLabel="Crear producto"
+      />
     </div>
   );
 }
@@ -67,12 +59,14 @@ function Breadcrumb() {
     >
       <Link
         href="/products"
-        className="text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel"
+        className="rounded-sm text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Productos
       </Link>
-      <span aria-hidden="true">›</span>
-      <span className="font-mono text-xs tracking-[0.08em]">Nuevo</span>
+      <span aria-hidden="true" className="text-slate/60">
+        /
+      </span>
+      <span className="text-slate">Nuevo</span>
     </nav>
   );
 }

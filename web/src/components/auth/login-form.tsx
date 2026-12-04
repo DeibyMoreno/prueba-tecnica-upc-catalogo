@@ -5,18 +5,13 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { LoadingScreen } from "@/components/layout/loading-screen";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useSession } from "@/components/session/session-provider";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@/components/ui/alert";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -95,24 +90,57 @@ export function LoginForm() {
       : null;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-10">
-      <Card className="w-full max-w-[420px]">
-        <CardHeader>
-          <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-steel">
-            CATÁLOGO UPC
+    <main className="min-h-dvh lg:grid lg:grid-cols-[1.05fr_1fr]">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand p-10 text-white lg:flex">
+        <div className="inline-flex items-center gap-2.5">
+          <span className="inline-flex size-8 items-center justify-center rounded-md border border-white/25 font-mono text-[11px] font-semibold tracking-[0.06em] text-white">
+            UPC
+          </span>
+          <span className="text-sm font-semibold tracking-tight">
+            Catálogo de productos
+          </span>
+        </div>
+
+        <div className="max-w-md">
+          <p className="text-sm text-white/60">Identificador del catálogo</p>
+          <p className="mt-3 font-mono tabular text-4xl tracking-[0.14em] text-white">
+            0 12345 67890 5
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <p className="mt-6 text-base leading-relaxed text-white/75">
+            Consulta y administra los productos del catálogo. Cada producto se
+            identifica por su código UPC de 12 dígitos.
+          </p>
+        </div>
+
+        <p className="text-xs text-white/45">Acceso restringido · uso interno</p>
+      </aside>
+
+      <div className="flex min-h-dvh items-center justify-center bg-surface px-5 py-12 sm:px-8">
+        <div className="w-full max-w-[360px]">
+          <div className="mb-8 flex items-center justify-between">
+            <div className="inline-flex items-center gap-2.5 lg:hidden">
+              <span className="inline-flex size-8 items-center justify-center rounded-md bg-brand font-mono text-[11px] font-semibold tracking-[0.06em] text-white">
+                UPC
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-ink">
+                Catálogo de productos
+              </span>
+            </div>
+            <div className="ml-auto">
+              <ThemeToggle />
+            </div>
+          </div>
+
+          <h1 className="text-xl font-semibold tracking-tight text-ink">
             Iniciar sesión
           </h1>
-          <CardDescription>
+          <p className="mt-1.5 text-sm text-slate">
             Accede con tu cuenta para consultar y administrar el catálogo.
-          </CardDescription>
-        </CardHeader>
+          </p>
 
-        <CardContent>
           <Form {...form}>
             <form
-              className="flex flex-col gap-4"
+              className="mt-8 flex flex-col gap-4"
               onSubmit={form.handleSubmit(onSubmit)}
               noValidate
             >
@@ -183,14 +211,14 @@ export function LoginForm() {
                 type="submit"
                 isLoading={form.formState.isSubmitting}
                 loadingText="Ingresando…"
-                className="w-full min-h-10"
+                className="mt-2 w-full"
               >
                 Iniciar sesión
               </LoadingButton>
             </form>
           </Form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </main>
   );
 }

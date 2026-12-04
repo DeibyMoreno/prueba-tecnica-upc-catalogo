@@ -4,6 +4,69 @@ API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con 
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
+## Ejecución de la prueba (quickstart)
+
+Camino lineal para levantar y ejecutar la prueba de punta a punta. Usa el `.env` versionado; no hace falta configurar nada. Los detalles de cada paso están más abajo.
+
+### Docker (recomendado)
+
+```bash
+# 1. Levantar PostgreSQL, API y Front (la primera vez compila las imágenes)
+docker compose up -d --build
+
+# 2. Confirmar que los servicios están arriba (db debe estar "healthy")
+docker compose ps
+
+# 3. Verificar la base de datos
+docker exec -it prueba-upc-db psql -U prueba -d productos_upc -c "select 1"
+
+# 4. Carga inicial del CSV (idempotente; usa un contenedor temporal)
+docker compose run --rm api npm run load:csv
+
+# 5. Sanidad de la API (debe responder status: ok)
+curl http://localhost:3000/
+```
+
+Luego abre el Front en **http://localhost:3001** e inicia sesión con:
+
+| Usuario              | Contraseña    | Rol       |
+| -------------------- | ------------- | --------- |
+| `admin@prueba.local` | `Admin123!`   | `admin`   |
+| `manager@prueba.local` | `Manager123!` | `manager` |
+
+Resultado esperado de la carga: **120 filas** en `csv_import_rows` (106 `loaded`, 6 `corrected`, 8 `rejected`), **112 productos**, **5 categorías**, **17 subcategorías** y los 2 usuarios de prueba.
+
+### Verificación rápida
+
+```bash
+docker compose ps
+docker exec -i prueba-upc-db psql -U prueba -d productos_upc -c "select count(*) from products;"
+curl -s http://localhost:3000/
+```
+
+Los tres deben mostrar: servicios arriba, `112` productos y `"status": "ok"`.
+
+### Local sin Docker (alternativa)
+
+Con la base de datos arriba (`docker compose up -d db`):
+
+```bash
+cd api
+npm install
+npm run prisma:deploy
+npm run load:csv
+npm run dev
+
+# en otra terminal
+cd web
+pnpm install
+pnpm dev
+```
+
+La API queda en http://localhost:3000 y el Front en http://localhost:3001.
+
+Para más detalle ver [Arranque con Docker](#arranque-con-docker-recomendado), [Carga inicial del CSV en Docker](#carga-inicial-del-csv-en-docker) y [Variables de entorno](#variables-de-entorno) más abajo.
+
 ## Estado actual
 
 - `GET /` responde con el estado de la API.
@@ -671,7 +734,10 @@ Decisiones aplicadas al modelo y al saneamiento del CSV (detalle completo en `ia
 ## Fuera de alcance
 
 - CRUD de categorías/subcategorías.
-- Extras HU-E1 a HU-E3.
+- Extras:
+  - **HU-E2 (`/health`)**: la API expone `GET /` con el estado del servicio, pero **no** un endpoint `/health` que verifique la conexión a PostgreSQL, ni un `healthcheck` del servicio `api` en `docker-compose.yml`.
+  - **HU-E1 (pruebas automatizadas)**: el repo usa Vitest (API-compatible con los criterios de HU-E1 que mencionan Jest) y trae specs parciales para `app.controller`, `products.service`, `catalog.service`, `csv-parser`, `row-processor`, serializador y filtro de errores con `npm test` / `npm run test:e2e` documentados; **no** cubren todavía la validación de los campos obligatorios del producto, la unicidad del UPC al nivel API, el flujo de login ni los permisos por rol.
+  - **HU-E3 (selección dependiente Categoría → SubCategoría)** está cubierto: el formulario de producto recarga las subcategorías y limpia la selección anterior al cambiar la categoría.
 
 ## Reiniciar desde cero
 

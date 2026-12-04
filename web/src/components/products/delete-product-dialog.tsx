@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { UpcCode } from "@/components/ui/upc-code";
 import { useProducts } from "@/components/products/products-provider";
 import { useSession } from "@/components/session/session-provider";
 import { toastApiError, toastSuccess } from "@/lib/api/feedback";
@@ -97,10 +98,8 @@ export function DeleteProductDialog({
           <AlertDialogTitle>Eliminar producto</AlertDialogTitle>
           <AlertDialogDescription>
             Vas a eliminar &quot;{description}&quot;. UPC{" "}
-            <span className="font-mono tracking-[0.08em]">
-              {product.upcCode}
-            </span>
-            . Esta acción no se puede deshacer.
+            <UpcCode value={product.upcCode} size="sm" />. Esta acción no se
+            puede deshacer.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

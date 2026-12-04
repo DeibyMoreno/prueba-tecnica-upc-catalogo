@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
 import { NotFoundProduct } from "@/components/products/not-found-product";
-import { ProductActions } from "@/components/products/product-actions";
 import { ProductsDetail } from "@/components/products/products-detail";
 import { ProductsDetailSkeleton } from "@/components/products/products-detail-skeleton";
 import { ProductsError } from "@/components/products/products-error";
@@ -109,13 +108,10 @@ function ProductDetailInner({ productId }: InnerProps) {
 
   if (product) {
     return (
-      <>
-        <ProductsDetail product={product} />
-        <ProductActions
-          product={product}
-          onAfterDelete={() => router.replace("/products")}
-        />
-      </>
+      <ProductsDetail
+        product={product}
+        onAfterDelete={() => router.replace("/products")}
+      />
     );
   }
 
@@ -130,12 +126,14 @@ function Breadcrumb() {
     >
       <Link
         href="/products"
-        className="text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel"
+        className="rounded-sm text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Productos
       </Link>
-      <span aria-hidden="true">›</span>
-      <span className="font-mono text-xs tracking-[0.08em]">Detalle</span>
+      <span aria-hidden="true" className="text-slate/60">
+        /
+      </span>
+      <span className="text-slate">Detalle</span>
     </nav>
   );
 }

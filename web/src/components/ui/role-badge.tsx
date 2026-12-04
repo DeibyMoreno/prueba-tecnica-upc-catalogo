@@ -1,19 +1,19 @@
 import type { Role } from "@/lib/api/types";
 
 const labels: Record<Role, string> = {
-  admin: "ADMIN",
-  manager: "MANAGER",
+  admin: "Admin",
+  manager: "Manager",
 };
 
 const variantClasses: Record<Role, string> = {
-  admin: "border-steel bg-steel text-white",
-  manager: "border-mist bg-mist text-ink",
+  admin: "border-steel/30 bg-steel/10 text-steel",
+  manager: "border-border bg-surface-raised text-slate",
 };
 
 export function RoleBadge({ role }: { role: Role }) {
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tracking-[0.08em] ${variantClasses[role]}`}
+      className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium ${variantClasses[role]}`}
     >
       {labels[role]}
     </span>

@@ -10,7 +10,6 @@ import { ProductEditSkeleton } from "@/components/products/product-edit-skeleton
 import { ProductForm } from "@/components/products/product-form";
 import { ProductsError } from "@/components/products/products-error";
 import { useSession } from "@/components/session/session-provider";
-import { Card, CardContent } from "@/components/ui/card";
 import { ApiError, isApiError } from "@/lib/api/client";
 import { getProduct } from "@/lib/api/products";
 import type { Product } from "@/lib/api/types";
@@ -41,6 +40,14 @@ export default function EditProductPage() {
   return (
     <div className="flex flex-col gap-6">
       <Breadcrumb />
+      <section>
+        <h1 className="text-xl font-semibold tracking-tight text-ink">
+          Editar producto
+        </h1>
+        <p className="mt-1 text-sm text-slate">
+          Actualiza los datos del producto y guarda los cambios.
+        </p>
+      </section>
       {numericId == null ? (
         <NotFoundProduct description="El identificador del producto debe ser un número entero." />
       ) : (
@@ -123,16 +130,12 @@ function EditProductInner({ productId }: InnerProps) {
   }
 
   return (
-    <Card>
-      <CardContent>
-        <ProductForm
-          mode="edit"
-          initialValues={initialValues}
-          currentProductId={product.id}
-          submitLabel="Guardar cambios"
-        />
-      </CardContent>
-    </Card>
+    <ProductForm
+      mode="edit"
+      initialValues={initialValues}
+      currentProductId={product.id}
+      submitLabel="Guardar cambios"
+    />
   );
 }
 
@@ -144,12 +147,14 @@ function Breadcrumb() {
     >
       <Link
         href="/products"
-        className="text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel"
+        className="rounded-sm text-steel hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Productos
       </Link>
-      <span aria-hidden="true">›</span>
-      <span className="font-mono text-xs tracking-[0.08em]">Editar</span>
+      <span aria-hidden="true" className="text-slate/60">
+        /
+      </span>
+      <span className="text-slate">Editar</span>
     </nav>
   );
 }

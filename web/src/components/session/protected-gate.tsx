@@ -31,6 +31,12 @@ export function ProtectedGate({ children }: { children: ReactNode }) {
       <main className="flex-1">
         <Container className="py-6 sm:py-8">{children}</Container>
       </main>
+      <footer className="border-t border-border">
+        <Container className="flex items-center justify-between gap-3 py-4 text-xs text-slate">
+          <span>Catálogo de productos UPC</span>
+          <span className="font-mono tabular">Gestión de catálogo</span>
+        </Container>
+      </footer>
     </div>
   );
 }
