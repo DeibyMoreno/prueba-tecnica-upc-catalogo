@@ -14,7 +14,8 @@ Las instrucciones completas, historias de usuario y criterios de evaluación est
 - Los endpoints de lectura están implementados: `GET /categories`, `GET /categories/:categoryCode/subcategories`, `GET /products` y `GET /products/:id`.
 - El CRUD de productos está implementado: `POST /products`, `PUT /products/:id` y `GET /products/:id/delete` (solo admin).
 - `RolesGuard` y `@Roles` ya protegen la escritura; los GET siguen disponibles para admin y manager.
-- El Front tiene login, sesión persistida en `localStorage` (`upc.accessToken`), protección de la zona privada, barra con usuario/rol y logout. La pantalla de productos es temporal hasta el plan 10.
+- El Front tiene login, sesión persistida en `localStorage` (`upc.accessToken`), protección de la zona privada, barra con usuario/rol y logout.
+- El Front muestra el **listado completo de productos** en una tabla shadcn (`/products`) y el **detalle** por producto (`/products/[id]`) con los campos del contrato. Manager y admin ven los mismos datos; las acciones de escritura (Crear/Editar/Eliminar) llegan en el plan 11 y se ocultan al manager mediante `<CanWrite>` / `RoleBadge`.
 
 ## Contenido del paquete
 
@@ -610,7 +611,12 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - Se sustituyó la decisión del plan 09 “sin librerías de UI”: ahora shadcn/ui (Radix), Sonner, React Hook Form y Zod. El login se migró a React Hook Form + Zod conservando el 401 inline, `encodeURIComponent`, el estado de carga y la redirección.
 - Los tokens del plan 09 se conservan; las variables semánticas de shadcn (`--background`, `--primary`, `--border`, etc.) se mapean sobre esa paleta. No hay modo oscuro: `color-scheme: light` y el `Toaster` usa `theme="light"`.
 - Los errores de campo y el 401 del login se muestran inline y accesibles (`aria-live`); los éxitos y los errores de red/inesperados usan toasts de Sonner.
-- `role-badge` se conserva hasta que se añada `badge` de shadcn en el plan 10/11. La tabla, el diálogo de confirmación y el `select` también quedan para esos planes.
+- `role-badge` se conserva hasta que se añada `badge` de shadcn en el plan 11. El diálogo de confirmación y el `select` también quedan para ese plan; la `Table` de shadcn la añadió el plan 10.
+- La tabla (`/products`) y la página de detalle (`/products/[id]`) son el plan 10 implementado: 112 productos sin paginación, UPC como string de 12 dígitos con ceros a la izquierda, fechas ISO UTC sin milisegundos, nulos como `—` en la tabla y "Sin valor" en el detalle.
+- `useProducts()` cachea el listado en memoria mientras la zona privada esté montada; se vacía al recargar. El plan 11 invalidará con `refresh()` tras cada escritura.
+- `:id` no numérico en `/products/[id]` se trata como "no encontrado" en cliente, sin fetch; un id entero inexistente devuelve el mensaje exacto de la API.
+- El manager ve el mismo listado y detalle que el admin; `ProductActions` devuelve `null` para evitar un hueco vacío. La API sigue siendo la autoridad (el manager recibe 403 si intenta escribir).
+- Un fallo posterior a la primera carga conserva los datos en caché y los muestra; el `Alert` aparece en la página con botón Reintentar.
 
 ## Supuestos y decisiones del modelo de datos
 

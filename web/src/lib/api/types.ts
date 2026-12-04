@@ -70,3 +70,16 @@ export interface ApiClient {
   login(params: LoginParams): Promise<LoginResponse>;
   request<T>(path: string, options?: ApiRequestOptions): Promise<T>;
 }
+
+export interface Product {
+  id: number;
+  upcCode: string;
+  upcDescription: string | null;
+  categoryCode: string;
+  subCategoryCode: string;
+  dateAdded: string | null;
+  updatedDate: string | null;
+  addedBy: string | null;
+  modifiedBy: string | null;
+  sourceId: number | null;
+}
