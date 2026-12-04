@@ -1,6 +1,6 @@
 # Prueba Técnica – Catálogo de Productos UPC
 
-API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con **Next.js 16.5**, **React 19** y **Tailwind 4**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT, el CRUD de productos (crear, editar y eliminar) con control de roles y el bootstrap del Front.
+API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con **Next.js 16.5**, **React 19** y **Tailwind 4**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT, el CRUD de productos (crear, editar y eliminar) con control de roles y el bootstrap del Front, junto con su autenticación (login, sesión en `localStorage`, protección de rutas y logout).
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
@@ -14,6 +14,7 @@ Las instrucciones completas, historias de usuario y criterios de evaluación est
 - Los endpoints de lectura están implementados: `GET /categories`, `GET /categories/:categoryCode/subcategories`, `GET /products` y `GET /products/:id`.
 - El CRUD de productos está implementado: `POST /products`, `PUT /products/:id` y `GET /products/:id/delete` (solo admin).
 - `RolesGuard` y `@Roles` ya protegen la escritura; los GET siguen disponibles para admin y manager.
+- El Front tiene login, sesión persistida en `localStorage` (`upc.accessToken`), protección de la zona privada, barra con usuario/rol y logout. La pantalla de productos es temporal hasta el plan 10.
 
 ## Contenido del paquete
 
@@ -594,6 +595,16 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - `next.config.ts` desactiva `agentRules` y `experimental.agentUpgrade` para evitar que `next dev` genere o reescriba `web/AGENTS.md`.
 - El build de `web` usa `network: host` como workaround de DNS de este entorno; puede quitarse si Docker resuelve el registry.
 - `WATCHPACK_POLLING` solo aplica con `pnpm dev:webpack`; Turbopack no lo consume.
+
+### Supuestos del Front
+
+- El token se guarda en `localStorage` bajo la clave `upc.accessToken` para mantener la sesión entre recargas. Es un requisito del enunciado y asume el riesgo de XSS.
+- El Front decodifica el payload del JWT solo para mostrar usuario y rol; no verifica la firma. El rol es manipulable y la API sigue siendo la autoridad.
+- No hay sincronización entre pestañas; una pestaña con un token viejo se corrige en la siguiente petición 401.
+- Un 401 en una ruta protegida limpia la sesión y redirige a `/login`; un 403 muestra el mensaje y conserva la sesión.
+- El Front no guarda ni registra usuario/contraseña. El login por GET sí expone la contraseña en la URL, el historial y la pestaña de red.
+- El Front envía `X-Jwt-Secret` y `cache: "no-store"` en sus peticiones; el login no envía `Authorization`.
+- La pantalla `/products` actual es temporal y solo verifica el flujo de autenticación; el listado llega en el plan 10.
 
 ## Supuestos y decisiones del modelo de datos
 
