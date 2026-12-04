@@ -84,6 +84,11 @@ export interface Product {
   sourceId: number | null;
 }
 
+export interface DeleteProductResponse {
+  message: string;
+  deletedId: number;
+}
+
 export interface Category {
   code: string;
   name: string;

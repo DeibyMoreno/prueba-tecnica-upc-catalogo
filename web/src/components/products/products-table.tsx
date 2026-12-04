@@ -11,6 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DeleteProductDialog } from "@/components/products/delete-product-dialog";
+import { CanWrite } from "@/lib/auth/can-write";
 import { formatUtcIso } from "@/lib/format/date";
 import { formatUpc } from "@/lib/format/upc";
 import type { Product } from "@/lib/api/types";
@@ -40,6 +42,7 @@ export function ProductsTable({ list }: ProductsTableProps) {
           <TableHead className="font-mono tracking-[0.08em]">
             Modificación
           </TableHead>
+          <TableHead className="text-right">Eliminar</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -74,6 +77,11 @@ export function ProductsTable({ list }: ProductsTableProps) {
               </TableCell>
               <TableCell className="font-mono">
                 {formatCell(formatUtcIso(product.updatedDate))}
+              </TableCell>
+              <TableCell className="text-right">
+                <CanWrite>
+                  <DeleteProductDialog product={product} size="sm" />
+                </CanWrite>
               </TableCell>
             </TableRow>
           );

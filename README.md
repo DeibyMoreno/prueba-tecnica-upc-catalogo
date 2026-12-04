@@ -631,6 +631,15 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - Errores 400/409 con campo se muestran en el campo (`applyApiFieldError`); 403/404/500 y los de red usan toast; un 401 lo maneja el cliente (logout + redirección).
 - Al guardar con éxito: toast, `refresh()` del listado y vuelta a `/products`.
 
+### Supuestos de eliminar productos
+
+- El borrado es `GET /products/:id/delete` (requisito del enunciado, con efecto secundario). El Front no usa `<a>`/`<Link>` para eliminarlo; llama a la API con `fetch` desde el cliente e incluye `Authorization: Bearer` y `X-Jwt-Secret`.
+- El token viaja en `Authorization` porque la operación no tiene body (requisito intencional del cliente).
+- Solo el admin ve el botón `Eliminar` (por fila y en el detalle). La columna existe siempre para mantener la lectura de la tabla; la celda del manager queda vacía. La API sigue siendo la autoridad: un manager recibe 403.
+- La confirmación usa `AlertDialog` de shadcn (Radix): muestra la descripción y el UPC, bloquea el doble envío con estado de carga y devuelve el foco al botón al cerrar.
+- Tras un éxito o un 404 (producto ya borrado en otra pestaña) se quita el producto del listado compartido con `removeFromCache(id)`, sin volver a pedir `GET /products`.
+- Los errores 403, de red e inesperados muestran un toast con el mensaje exacto y no cierran el diálogo, para poder reintentar; un 401 lo maneja el cliente (logout + redirección).
+
 ## Supuestos y decisiones del modelo de datos
 
 Decisiones aplicadas al modelo y al saneamiento del CSV (detalle completo en `ia/planes/02-plan-modelo-datos.md`):

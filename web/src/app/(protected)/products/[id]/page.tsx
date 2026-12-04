@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import { NotFoundProduct } from "@/components/products/not-found-product";
 import { ProductActions } from "@/components/products/product-actions";
@@ -39,6 +39,7 @@ interface InnerProps {
 
 function ProductDetailInner({ productId }: InnerProps) {
   const { api, user } = useSession();
+  const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -110,7 +111,10 @@ function ProductDetailInner({ productId }: InnerProps) {
     return (
       <>
         <ProductsDetail product={product} />
-        <ProductActions product={product} />
+        <ProductActions
+          product={product}
+          onAfterDelete={() => router.replace("/products")}
+        />
       </>
     );
   }

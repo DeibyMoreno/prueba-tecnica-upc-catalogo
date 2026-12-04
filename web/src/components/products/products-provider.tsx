@@ -23,6 +23,7 @@ export interface ProductsContextValue {
   isStale: boolean;
   refresh: () => Promise<void>;
   getCachedList: () => Product[];
+  removeFromCache: (id: number) => void;
 }
 
 const ProductsContext = createContext<ProductsContextValue | null>(null);
@@ -75,9 +76,28 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   const getCachedList = useCallback(() => list ?? [], [list]);
 
+  /**
+   * Quita un producto del listado en memoria tras un borrado confirmado por
+   * la API. No hace petición ni toca `loading`/`error`.
+   */
+  const removeFromCache = useCallback((id: number) => {
+    setList((current) =>
+      current ? current.filter((product) => product.id !== id) : current,
+    );
+    setIsStale(false);
+  }, []);
+
   const value = useMemo<ProductsContextValue>(
-    () => ({ list, loading, error, isStale, refresh, getCachedList }),
-    [list, loading, error, isStale, refresh, getCachedList],
+    () => ({
+      list,
+      loading,
+      error,
+      isStale,
+      refresh,
+      getCachedList,
+      removeFromCache,
+    }),
+    [list, loading, error, isStale, refresh, getCachedList, removeFromCache],
   );
 
   return (
