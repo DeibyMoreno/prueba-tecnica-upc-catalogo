@@ -1,6 +1,6 @@
 # Prueba Técnica – Catálogo de Productos UPC
 
-API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV y la autenticación JWT. Incluye los endpoints de lectura de catálogo y productos; la escritura (crear, editar, eliminar) se implementará en una etapa posterior.
+API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT y el CRUD de productos (crear, editar y eliminar) con control de roles.
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
@@ -12,7 +12,7 @@ Las instrucciones completas, historias de usuario y criterios de evaluación est
 - La carga inicial del CSV está implementada (`npm run load:csv`): catálogo, productos, usuarios y staging.
 - La autenticación JWT está implementada: `GET /auth/login` y `GET /auth/me`.
 - Los endpoints de lectura están implementados: `GET /categories`, `GET /categories/:categoryCode/subcategories`, `GET /products` y `GET /products/:id`.
-- La creación de productos está implementada: `POST /products` (solo admin). La edición (`PUT`) y la eliminación (`GET /products/:id/delete`) quedan pendientes.
+- El CRUD de productos está implementado: `POST /products`, `PUT /products/:id` y `GET /products/:id/delete` (solo admin).
 - `RolesGuard` y `@Roles` ya protegen la escritura; los GET siguen disponibles para admin y manager.
 
 ## Contenido del paquete
@@ -183,7 +183,7 @@ Los errores inesperados se devuelven en JSON con `statusCode`, `error`, `message
 
 ## Autenticación
 
-La API usa JWT firmado con **HS256**, incluye el rol del usuario y **no expira**. El secreto no vive en la API: el cliente lo envía en el header `X-Jwt-Secret` en cada request, incluido el login. En consultas el token va en `Authorization: Bearer <token>`; en `POST /products` va en el body como `token` (la edición y la eliminación se implementarán después).
+La API usa JWT firmado con **HS256**, incluye el rol del usuario y **no expira**. El secreto no vive en la API: el cliente lo envía en el header `X-Jwt-Secret` en cada request, incluido el login. En consultas y en `GET /products/:id/delete` el token va en `Authorization: Bearer <token>`; en `POST /products` y `PUT /products/:id` va en el body como `token`.
 
 ### Credenciales de prueba
 
@@ -244,7 +244,7 @@ Respuesta:
 
 ## Endpoints de catálogo y productos (solo lectura)
 
-Todos requieren `X-Jwt-Secret` y `Authorization: Bearer <token>`. Los roles `admin` y `manager` pueden consultarlos; el control de rol de escritura se implementará con el CRUD.
+Todos requieren `X-Jwt-Secret` y `Authorization: Bearer <token>`. Los roles `admin` y `manager` pueden consultarlos; la escritura reservada a `admin` se describe en la siguiente sección.
 
 ```bash
 BASE=http://localhost:3000
@@ -395,11 +395,151 @@ Los 8 registros rechazados durante la carga no están en el catálogo; siguen en
 - El serializador es la única frontera de salida del producto y evita el error de serialización de `BigInt`.
 - `CsvImportRow` no se expone por API.
 
+## Escritura de productos (solo admin)
+
+Requieren `X-Jwt-Secret` y un token con rol `admin`. En `POST` y `PUT` el token va en el body; en `GET /products/:id/delete` va en `Authorization: Bearer`. Un `manager` recibe **403** antes de cualquier validación (400) o de comprobar si el id existe (404).
+
+```bash
+BASE=http://localhost:3000
+SECRET='cambia-este-secreto'
+
+ADMIN_TOKEN=$(curl -s -G "$BASE/auth/login" \
+  --data-urlencode 'username=admin@prueba.local' \
+  --data-urlencode 'password=Admin123!' \
+  -H "X-Jwt-Secret: $SECRET" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).accessToken')
+
+MANAGER_TOKEN=$(curl -s -G "$BASE/auth/login" \
+  --data-urlencode 'username=manager@prueba.local' \
+  --data-urlencode 'password=Manager123!' \
+  -H "X-Jwt-Secret: $SECRET" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).accessToken')
+```
+
+### `POST /products`
+
+```bash
+curl -s -X POST "$BASE/products" \
+  -H "X-Jwt-Secret: $SECRET" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"token\": \"$ADMIN_TOKEN\",
+    \"upcCode\": \"999999999991\",
+    \"upcDescription\": \"Producto de prueba\",
+    \"categoryCode\": \"LAC\",
+    \"subCategoryCode\": \"LAC-LEC\",
+    \"dateAdded\": \"2026-12-03T10:00:00Z\",
+    \"updatedDate\": \"2026-12-03T10:00:00Z\",
+    \"addedBy\": \"admin@prueba.local\",
+    \"modifiedBy\": \"admin@prueba.local\"
+  }"
+```
+
+Respuesta **201** con el producto serializado:
+
+```json
+{
+  "id": 113,
+  "upcCode": "999999999991",
+  "upcDescription": "Producto de prueba",
+  "categoryCode": "LAC",
+  "subCategoryCode": "LAC-LEC",
+  "dateAdded": "2026-12-03T10:00:00Z",
+  "updatedDate": "2026-12-03T10:00:00Z",
+  "addedBy": "admin@prueba.local",
+  "modifiedBy": "admin@prueba.local",
+  "sourceId": null
+}
+```
+
+Un producto nuevo tiene `sourceId = null`. El `token` nunca se guarda ni se devuelve.
+
+### `PUT /products/:id`
+
+Mismo body que `POST` (el `id` va en la ruta). Actualiza el producto y responde **200** con la misma forma serializada. Los tres códigos son obligatorios también al editar.
+
+```bash
+curl -s -X PUT "$BASE/products/113" \
+  -H "X-Jwt-Secret: $SECRET" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"token\": \"$ADMIN_TOKEN\",
+    \"upcCode\": \"999999999991\",
+    \"upcDescription\": \"Producto editado\",
+    \"categoryCode\": \"LAC\",
+    \"subCategoryCode\": \"LAC-QUE\"
+  }"
+```
+
+- Se permite cambiar el `upcCode`; el UPC propio no cuenta como duplicado.
+- Un `id` inexistente devuelve **404**; un `upcCode` de otro producto devuelve **409**.
+- Los campos de auditoría y fechas omitidos conservan el valor existente; `sourceId` no se modifica.
+
+### `GET /products/:id/delete`
+
+```bash
+curl -s "$BASE/products/113/delete" \
+  -H "X-Jwt-Secret: $SECRET" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+Respuesta **200**:
+
+```json
+{
+  "message": "Producto 113 eliminado",
+  "deletedId": 113
+}
+```
+
+- La segunda llamada con el mismo `id` devuelve **404**.
+- `csv_import_rows.product_id` pasa a `NULL` (`ON DELETE SET NULL`); la fila de staging se conserva.
+- Es un `GET` con efecto secundario (requisito del enunciado): el Front debe usar un botón con confirmación y `fetch`, no un `<Link>` que pueda prefetchearse.
+
+### Body de crear/editar
+
+| Campo             | Tipo           | Obligatorio | Regla                                                                 |
+| ----------------- | -------------- | ----------- | --------------------------------------------------------------------- |
+| `token`           | string         | No          | Token JWT. Se ignora en la persistencia y nunca se devuelve.          |
+| `upcCode`         | string         | **Sí**      | Exactamente 12 dígitos (`^\d{12}$`); se guarda como `BigInt`.          |
+| `upcDescription`  | string \| null | No          | Opcional/nullable; vacía se guarda como `null`.                       |
+| `categoryCode`    | string         | **Sí**      | Se normaliza con `trim` y mayúsculas.                                 |
+| `subCategoryCode` | string         | **Sí**      | Se normaliza con `trim` y mayúsculas; debe pertenecer a la categoría. |
+| `dateAdded`       | string \| null | No          | UTC ISO 8601 exacto `YYYY-MM-DDTHH:mm:ssZ` y fecha real.              |
+| `updatedDate`     | string \| null | No          | Igual que `dateAdded`.                                                |
+| `addedBy`         | string \| null | No          | Texto; si se omite al crear queda `null` y al editar se conserva.     |
+| `modifiedBy`      | string \| null | No          | Igual que `addedBy`.                                                  |
+
+No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se ignoran.
+
+### Errores de escritura
+
+| Situación                                                   | Código | Mensaje                                                                 |
+| ----------------------------------------------------------- | -----: | ----------------------------------------------------------------------- |
+| Falta `upcCode`, `categoryCode` o `subCategoryCode`        |    400 | `... es obligatorio` (indica el campo)                                  |
+| `upcCode` con formato inválido                              |    400 | `upcCode debe tener exactamente 12 dígitos`                             |
+| Fecha inválida o inexistente (`2026-02-30T10:00:00Z`)       |    400 | `dateAdded debe ser una fecha válida en formato YYYY-MM-DDTHH:mm:ssZ`    |
+| Categoría o subcategoría inexistente                        |    400 | `La categoría <code> no existe` / `La subcategoría <code> no existe`    |
+| Subcategoría que no pertenece a la categoría                |    400 | `La subcategoría <code> no pertenece a la categoría <code>`             |
+| `upcCode` duplicado                                         |    409 | `El upcCode <code> ya existe`                                           |
+| Producto inexistente al editar/eliminar                     |    404 | `Producto <id> no encontrado`                                           |
+| `:id` no entero                                             |    400 | `Validation failed (numeric string is expected)`                        |
+| Sin `X-Jwt-Secret` / sin token / token inválido             |    401 | `Falta el header X-Jwt-Secret` / `Token no proporcionado` / `Token inválido` |
+| Manager intenta crear, editar o eliminar                    |    403 | `No tienes permiso para realizar esta acción`                           |
+| Error inesperado                                            |    500 | Mensaje técnico completo + `details` (incluye `stack`)                  |
+
+### Notas de escritura
+
+- `RolesGuard` es el segundo `APP_GUARD`, después de `JwtAuthGuard`; por eso el 403 por rol ocurre antes del 400 de validación y del 404 de recurso.
+- `GET /products/:id/delete` lleva `@Roles('admin')` aunque sea GET; no se basa en el método HTTP.
+- `token` se declara en el DTO para que `whitelist` no lo elimine, pero el service construye el `data` campo por campo y nunca lo persiste ni lo devuelve.
+- La auditoría se guarda tal como llega: no se usa `now()`, `@updatedAt` ni el usuario del token. Si falta al crear queda `null`; si falta al editar se conserva.
+- No se usa transacción: cada request hace una sola escritura; `P2002` y `P2025` cubren concurrencia e inexistencia.
+- La carga del CSV identifica por `upcCode`: una recarga sobrescribe ediciones manuales y recrea productos borrados. El CSV es la fuente oficial; se documenta como supuesto.
+
 ## Supuestos del bootstrap
 
 - CORS está abierto a cualquier origen.
 - Los errores inesperados devuelven el mensaje técnico completo, incluido `stack`.
-- En consultas (GET) el token va en `Authorization: Bearer`; en `POST /products` va en el body como `token`. En la futura edición irá en el body y en `GET /products/:id/delete` en `Authorization`.
+- En consultas (GET) y en `GET /products/:id/delete` el token va en `Authorization: Bearer`; en `POST /products` y `PUT /products/:id` va en el body como `token`. Si ambos vienen, gana `Authorization`.
 - El secreto JWT se envía por el header `X-Jwt-Secret`; la API no lo configura.
 - El JWT se firma con HS256, incluye el `role` y no expira (`exp` ausente; `iat` automático).
 - El login es `GET` con usuario y contraseña en la query string; la contraseña puede quedar en el historial del navegador o en logs de proxies. Es una decisión intencional del cliente.
@@ -412,7 +552,7 @@ Los 8 registros rechazados durante la carga no están en el catálogo; siguen en
 - API en `3000`; el Front futuro usará `3001`.
 - Node 22 LTS (mínimo 20.19; recomendado 22.22.3 o superior). Docker usa `node:22-alpine`.
 - Prisma `7.10.1`. La migración inicial `init_catalog` crea las tablas del catálogo, usuarios y staging.
-- La autenticación JWT está implementada; el CRUD de productos aún no. El modelo de datos, la migración y la carga inicial del CSV ya están implementados.
+- La autenticación JWT y el CRUD de productos están implementados. El modelo de datos, la migración y la carga inicial del CSV también.
 - La carga inicial es manual (`npm run load:csv` en local o `docker compose run --rm api npm run load:csv` en Docker); no se ejecuta al arrancar la API.
 - `CSV_PATH` es configurable. En local apunta a `../data/productos.csv`; en Docker a `/app/data/productos.csv` mediante el volumen `./data:/app/data:ro`.
 - La carga es idempotente por `upcCode`, `code`, `username` y `rowNumber`, y corre en una sola transacción. Una segunda ejecución no duplica datos.
@@ -440,17 +580,16 @@ Decisiones aplicadas al modelo y al saneamiento del CSV (detalle completo en `ia
 - `SubCategory.code` es único global; el unique compuesto `(categoryId, code)` sería redundante en este dataset.
 - `Product` solo guarda `subCategoryId`; la categoría se deriva por relación y el service valida que la subcategoría pertenezca a la categoría.
 - Las fechas son UTC ISO 8601, nullable, con `TIMESTAMPTZ(6)`. No se usa `@updatedAt` ni `@default(now())` en los campos de auditoría.
-- Si el Front omite fechas/auditoría al crear, la API usa valores por defecto; al editar, conserva los existentes. El formulario normal envía los cuatro campos.
+- En el CRUD, si el Front omite fechas/auditoría al crear se guardan `null`; al editar se conserva el valor existente. No se usa `now()` ni el usuario del token. El formulario normal envía los cuatro campos. El importador conserva su propio fallback del plan 02.
 - Las contraseñas se guardan sin hash para que soporte pueda leerlas (requisito intencional del cliente). Es un riesgo de seguridad consciente.
 - `AddedBy`/`ModifiedBy` son textos del CSV y no tienen FK a `users`; los usuarios de autenticación son `admin@prueba.local` y `manager@prueba.local`.
-- `GET /products/:id` inexistente devuelve 404. En el futuro CRUD, una combinación categoría/subcategoría inválida devolverá 400 y un UPC duplicado 409.
+- `GET /products/:id` inexistente devuelve 404; en el CRUD, una combinación categoría/subcategoría inválida devuelve 400 y un UPC duplicado 409.
 - El CRUD de categorías/subcategorías está fuera de alcance; `onDelete: Restrict` impide borrar catálogo con dependencias.
 - La tabla `csv_import_rows` no se expone por API en el alcance obligatorio; es auditoría/soporte.
 - La migración no crea el seed de usuarios ni ejecuta el importador; eso lo hace el comando de carga.
 
 ## Fuera de alcance
 
-- Edición y eliminación de productos (`PUT /products/:id`, `GET /products/:id/delete`).
 - CRUD de categorías/subcategorías.
 - Front Next.js.
 - Extras HU-E1 a HU-E3.
