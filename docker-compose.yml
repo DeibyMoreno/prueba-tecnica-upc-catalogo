@@ -72,6 +72,7 @@ services:
     volumes:
       - ./web/src:/app/src
       - ./web/next.config.ts:/app/next.config.ts
+      - ./web/components.json:/app/components.json
       - ./web/package.json:/app/package.json
       - ./web/pnpm-lock.yaml:/app/pnpm-lock.yaml
       - ./web/tsconfig.json:/app/tsconfig.json

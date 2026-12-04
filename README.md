@@ -1,6 +1,6 @@
 # Prueba Técnica – Catálogo de Productos UPC
 
-API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con **Next.js 16.5**, **React 19** y **Tailwind 4**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT, el CRUD de productos (crear, editar y eliminar) con control de roles y el bootstrap del Front, junto con su autenticación (login, sesión en `localStorage`, protección de rutas y logout).
+API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con **Next.js 16.5**, **React 19** y **Tailwind 4**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT, el CRUD de productos (crear, editar y eliminar) con control de roles y el bootstrap del Front, junto con su autenticación (login, sesión en `localStorage`, protección de rutas y logout). La interfaz usa **shadcn/ui (Radix)**, **Sonner**, **React Hook Form** y **Zod**.
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
@@ -590,6 +590,8 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - Los usuarios existentes se restablecen a las credenciales documentadas.
 - No se implementa `POST /load`; la carga es solo por comando.
 - El Front usa Next.js `16.5.0`, React `19.3.1`, Tailwind `4.3.3` y pnpm `12.26.0`.
+- La interfaz usa shadcn/ui `4.24.0` con estilo `new-york`, base Radix y CSS variables, más Sonner `2.0.8`, React Hook Form `7.92.0`, `@hookform/resolvers` `7.0.10` y Zod `4.6.7`.
+- `web/components.json` se versiona y se monta en Compose para que el CLI de shadcn persista sus cambios; `node_modules` sigue dentro de la imagen, así que un cambio de dependencias exige `docker compose up -d --build web`.
 - El Dockerfile de `web/` es solo de desarrollo: bind mount, `pnpm run dev` y hot reload; no es una imagen de producción.
 - Los servicios `db`, `api` y Adminer no se modificaron al agregar el Front.
 - `next.config.ts` desactiva `agentRules` y `experimental.agentUpgrade` para evitar que `next dev` genere o reescriba `web/AGENTS.md`.
@@ -605,6 +607,10 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - El Front no guarda ni registra usuario/contraseña. El login por GET sí expone la contraseña en la URL, el historial y la pestaña de red.
 - El Front envía `X-Jwt-Secret` y `cache: "no-store"` en sus peticiones; el login no envía `Authorization`.
 - La pantalla `/products` actual es temporal y solo verifica el flujo de autenticación; el listado llega en el plan 10.
+- Se sustituyó la decisión del plan 09 “sin librerías de UI”: ahora shadcn/ui (Radix), Sonner, React Hook Form y Zod. El login se migró a React Hook Form + Zod conservando el 401 inline, `encodeURIComponent`, el estado de carga y la redirección.
+- Los tokens del plan 09 se conservan; las variables semánticas de shadcn (`--background`, `--primary`, `--border`, etc.) se mapean sobre esa paleta. No hay modo oscuro: `color-scheme: light` y el `Toaster` usa `theme="light"`.
+- Los errores de campo y el 401 del login se muestran inline y accesibles (`aria-live`); los éxitos y los errores de red/inesperados usan toasts de Sonner.
+- `role-badge` se conserva hasta que se añada `badge` de shadcn en el plan 10/11. La tabla, el diálogo de confirmación y el `select` también quedan para esos planes.
 
 ## Supuestos y decisiones del modelo de datos
 

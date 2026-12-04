@@ -2,14 +2,19 @@
 
 import { useState } from "react";
 import { useSession } from "@/components/session/session-provider";
-import { Alert } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { isApiError } from "@/lib/api/client";
+import { toastSuccess } from "@/lib/api/feedback";
 import type { Role } from "@/lib/api/types";
 
-interface VerificationResult {
-  variant: "success" | "error";
+interface VerificationError {
   title: string;
   message: string;
 }
@@ -23,7 +28,7 @@ interface AuthenticatedUser {
 export default function ProductsPage() {
   const { user, logout, api } = useSession();
   const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState<VerificationResult | null>(null);
+  const [result, setResult] = useState<VerificationError | null>(null);
 
   if (!user) {
     return null;
@@ -35,18 +40,13 @@ export default function ProductsPage() {
 
     try {
       const data = await api.request<AuthenticatedUser>("/auth/me");
-      setResult({
-        variant: "success",
-        title: "Sesión válida",
-        message: `${data.username} (${data.role})`,
-      });
+      toastSuccess("Sesión válida", `${data.username} (${data.role})`);
     } catch (error) {
       if (isApiError(error) && error.status === 401) {
         return;
       }
 
       setResult({
-        variant: "error",
         title:
           isApiError(error) && error.kind === "network"
             ? "No se pudo conectar"
@@ -92,13 +92,13 @@ export default function ProductsPage() {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
+          <LoadingButton
             onClick={verifySession}
             isLoading={checking}
             loadingText="Verificando…"
           >
             Verificar sesión
-          </Button>
+          </LoadingButton>
           <Button variant="secondary" onClick={logout}>
             Cerrar sesión
           </Button>
@@ -106,8 +106,9 @@ export default function ProductsPage() {
 
         {result ? (
           <div className="mt-4">
-            <Alert variant={result.variant} title={result.title}>
-              {result.message}
+            <Alert variant="destructive">
+              <AlertTitle>{result.title}</AlertTitle>
+              <AlertDescription>{result.message}</AlertDescription>
             </Alert>
           </div>
         ) : null}

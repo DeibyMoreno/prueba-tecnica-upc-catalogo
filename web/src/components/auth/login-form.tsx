@@ -1,18 +1,34 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { useSession } from "@/components/session/session-provider";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/text-field";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { isApiError } from "@/lib/api/client";
-
-interface FieldErrors {
-  username?: string;
-  password?: string;
-}
+import { loginSchema, type LoginValues } from "@/lib/schemas/auth";
 
 function loginErrorTitle(error: unknown): string {
   if (isApiError(error)) {
@@ -32,11 +48,16 @@ function loginErrorTitle(error: unknown): string {
 export function LoginForm() {
   const router = useRouter();
   const { login, loading, token, user } = useSession();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<unknown>(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  const form = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+    mode: "onSubmit",
+  });
 
   useEffect(() => {
     if (!loading && token && user) {
@@ -52,32 +73,17 @@ export function LoginForm() {
     return <LoadingScreen message="Redirigiendo al catálogo…" />;
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextErrors: FieldErrors = {};
-
-    if (!username.trim()) {
-      nextErrors.username = "Ingresa tu usuario.";
-    }
-    if (!password) {
-      nextErrors.password = "Ingresa tu contraseña.";
-    }
-
-    setFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      return;
-    }
-
+  async function onSubmit(values: LoginValues) {
     setFormError(null);
-    setSubmitting(true);
 
     try {
-      await login({ username: username.trim(), password });
+      await login({
+        username: values.username.trim(),
+        password: values.password,
+      });
       router.replace("/products");
     } catch (error) {
       setFormError(error);
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -90,61 +96,101 @@ export function LoginForm() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-10">
-      <section className="w-full max-w-[420px] rounded-lg border border-mist bg-surface p-6 sm:p-8">
-        <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-steel">
-          CATÁLOGO UPC
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
-          Iniciar sesión
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-slate">
-          Accede con tu cuenta para consultar y administrar el catálogo.
-        </p>
-
-        <form
-          className="mt-6 flex flex-col gap-4"
-          onSubmit={handleSubmit}
-          noValidate
-        >
-          <TextField
-            id="username"
-            label="Usuario"
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            error={fieldErrors.username}
-            disabled={submitting}
-            required
-          />
-          <TextField
-            id="password"
-            label="Contraseña"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={fieldErrors.password}
-            disabled={submitting}
-            required
-          />
-
-          {formError ? (
-            <Alert variant="error" title={errorTitle}>
-              {errorMessage}
-            </Alert>
-          ) : null}
-
-          <Button
-            type="submit"
-            isLoading={submitting}
-            loadingText="Ingresando…"
-            className="w-full"
-          >
+      <Card className="w-full max-w-[420px]">
+        <CardHeader>
+          <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-steel">
+            CATÁLOGO UPC
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
             Iniciar sesión
-          </Button>
-        </form>
-      </section>
+          </h1>
+          <CardDescription>
+            Accede con tu cuenta para consultar y administrar el catálogo.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          <Form {...form}>
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={form.handleSubmit(onSubmit)}
+              noValidate
+            >
+              <FormField
+                control={form.control}
+                name="username"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Usuario</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="text"
+                        autoComplete="username"
+                        disabled={form.formState.isSubmitting}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          if (formError) {
+                            setFormError(null);
+                          }
+                        }}
+                        required
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contraseña</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="password"
+                        autoComplete="current-password"
+                        disabled={form.formState.isSubmitting}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          if (formError) {
+                            setFormError(null);
+                          }
+                        }}
+                        required
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {formError ? (
+                <Alert
+                  variant="destructive"
+                  aria-live="assertive"
+                  aria-atomic="true"
+                >
+                  <AlertTitle>{errorTitle}</AlertTitle>
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <LoadingButton
+                type="submit"
+                isLoading={form.formState.isSubmitting}
+                loadingText="Ingresando…"
+                className="w-full min-h-10"
+              >
+                Iniciar sesión
+              </LoadingButton>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
     </main>
   );
 }

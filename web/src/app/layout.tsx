@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SessionProvider } from "@/components/session/session-provider";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <SessionProvider>{children}</SessionProvider>
+        <Toaster richColors closeButton position="top-right" />
       </body>
     </html>
   );

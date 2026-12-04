@@ -8,7 +8,7 @@ RUN npm install -g pnpm@12.26.0
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm config set store-dir /app/node_modules/.pnpm-store
 RUN pnpm install --frozen-lockfile
 

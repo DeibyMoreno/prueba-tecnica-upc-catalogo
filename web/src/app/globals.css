@@ -1,6 +1,10 @@
 @import "tailwindcss";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Tokens del plan 09: se conservan para los componentes propios. */
   --color-paper: #f7f8fa;
   --color-surface: #ffffff;
   --color-ink: #1b2430;
@@ -13,12 +17,59 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* Mapeo de los tokens del plan 09 a las variables semánticas de shadcn. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
 :root {
   color-scheme: light;
+  --radius: 0.5rem;
+  --background: #f7f8fa;
+  --foreground: #1b2430;
+  --card: #ffffff;
+  --card-foreground: #1b2430;
+  --popover: #ffffff;
+  --popover-foreground: #1b2430;
+  --primary: #3e5c76;
+  --primary-foreground: #ffffff;
+  --secondary: #e3e8ef;
+  --secondary-foreground: #1b2430;
+  --muted: #e3e8ef;
+  --muted-foreground: #667085;
+  --accent: #e3e8ef;
+  --accent-foreground: #1b2430;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e3e8ef;
+  --input: #e3e8ef;
+  --ring: #3e5c76;
 }
 
 body {
-  background-color: var(--color-paper);
-  color: var(--color-ink);
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
 }
