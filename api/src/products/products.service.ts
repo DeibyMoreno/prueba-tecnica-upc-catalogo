@@ -148,6 +148,26 @@ export class ProductsService {
     }
   }
 
+  async remove(id: number): Promise<{ message: string; deletedId: number }> {
+    try {
+      await this.prisma.product.delete({
+        where: { id },
+        select: { id: true },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(`Producto ${id} no encontrado`);
+      }
+
+      throw error;
+    }
+
+    return { message: `Producto ${id} eliminado`, deletedId: id };
+  }
+
   private rethrowPrismaError(
     error: unknown,
     upcCode: string,

@@ -22,6 +22,14 @@ export class ProductsController {
     return this.productsService.findAll();
   }
 
+  @Get(':id/delete')
+  @Roles('admin')
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<{ message: string; deletedId: number }> {
+    return this.productsService.remove(id);
+  }
+
   @Get(':id')
   findById(
     @Param('id', ParseIntPipe) id: number,
