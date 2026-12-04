@@ -1,6 +1,6 @@
 # Prueba Técnica – Catálogo de Productos UPC
 
-API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT y el CRUD de productos (crear, editar y eliminar) con control de roles.
+API construida con **NestJS 12**, **Prisma 7** y **PostgreSQL 16**, y Front con **Next.js 16.5**, **React 19** y **Tailwind 4**. Este repositorio contiene el bootstrap de la API, el modelo de datos, la migración inicial, la carga inicial del CSV, la autenticación JWT, el CRUD de productos (crear, editar y eliminar) con control de roles y el bootstrap del Front.
 
 Las instrucciones completas, historias de usuario y criterios de evaluación están en **`PruebaTecnica_Productos_UPC.pdf`**.
 
@@ -22,18 +22,19 @@ Las instrucciones completas, historias de usuario y criterios de evaluación est
 | `PruebaTecnica_Productos_UPC.pdf` | Instrucciones, historias de usuario y criterios de evaluación |
 | `data/productos.csv`              | Datos para la carga inicial (120 filas)                       |
 | `api/`                            | API NestJS 12 + Prisma 7                                      |
-| `docker-compose.yml`              | PostgreSQL 16 + API                                           |
+| `web/`                            | Front Next.js 16.5 + React 19 + Tailwind 4                    |
+| `docker-compose.yml`              | PostgreSQL 16 + API + Front                                   |
 | `.env.example`                    | Variables de entorno de referencia                            |
 
 ## Requisitos
 
 - Docker y Docker Compose v2.
-- Node.js 22 LTS (mínimo 20.19) y npm, solo para ejecutar la API fuera de Docker.
-- Puertos libres: `3000` (API), `5432` (PostgreSQL) y `8080` (Adminer, opcional).
+- Node.js 22 LTS (mínimo 20.19 para la API; Next.js 16 exige 20.9), npm y pnpm 12, solo para ejecutar fuera de Docker.
+- Puertos libres: `3000` (API), `3001` (Front), `5432` (PostgreSQL) y `8080` (Adminer, opcional).
 
 ## Variables de entorno
 
-Copia el archivo de ejemplo antes de arrancar:
+El `.env` ya viene incluido en el repositorio. Si falta, cópialo desde el ejemplo:
 
 ```bash
 cp .env.example .env
@@ -47,29 +48,35 @@ cp .env.example .env
 | `POSTGRES_PORT`     | Puerto publicado de PostgreSQL (`5432`)                                                              |
 | `DATABASE_URL`      | Conexión usada por la API local y la CLI de Prisma                                                   |
 | `PORT`              | Puerto de la API (`3000`)                                                                            |
+| `NEXT_PUBLIC_API_URL` | URL de la API que usa el navegador (`http://localhost:3000`)                                       |
 | `CSV_PATH`          | Ruta al CSV de carga inicial (`../data/productos.csv` en local; `/app/data/productos.csv` en Docker) |
 | `JWT_SECRET`        | Secreto de referencia para el Front; la API no lo configura                                          |
 
 Notas:
 
-- `.env` **no se versiona**; se versiona `.env.example`. El compose funciona sin `.env` porque usa valores por defecto, pero la API local necesita `DATABASE_URL`.
+- `.env` **se versiona intencionalmente** para que el evaluador no configure nada. Contiene credenciales de demostración, no secretos reales.
 - En Docker, el compose sobreescribe `DATABASE_URL` para usar el host `db`; en local se usa `localhost`.
+- `JWT_SECRET` es la única fuente del secreto: Compose lo publica en el Front como `NEXT_PUBLIC_JWT_SECRET` y `next.config.ts` lo deriva en local.
 - El secreto JWT se recibe en el header `X-Jwt-Secret`; la API no lo guarda en configuración.
+- `NEXT_PUBLIC_*` se incrusta al compilar/arrancar: si cambia, reinicia el Front.
 
 ## Arranque con Docker (recomendado)
 
 ```bash
-cp .env.example .env
 docker compose up -d --build
-docker compose ps          # db debe estar healthy y api arriba
+docker compose ps          # db healthy, api y web arriba
 docker compose logs -f api
+docker compose logs -f web
 ```
 
-La primera construcción descarga dependencias y puede tardar unos minutos. Cuando la API esté lista, verifica:
+La primera construcción descarga dependencias y puede tardar unos minutos. Cuando los servicios estén listos, verifica:
 
 ```bash
 curl http://localhost:3000/
+curl -I http://localhost:3001/
 ```
+
+El Front queda en http://localhost:3001 y la API en http://localhost:3000.
 
 Respuesta esperada:
 
@@ -119,12 +126,11 @@ docker compose --profile tools up -d
 
 Abre http://localhost:8080. Usa el sistema PostgreSQL, el servidor `db`, el usuario `prueba`, la contraseña `prueba123` y la base `productos_upc`.
 
-## Arranque local
+## Arranque local de la API
 
 Con la base de datos levantada:
 
 ```bash
-cp .env.example .env
 docker compose up -d db
 cd api
 npm install
@@ -132,6 +138,28 @@ npm run dev
 ```
 
 La API queda en http://localhost:3000. El archivo `.env` de la raíz se carga desde `api/` para NestJS y Prisma.
+
+## Arranque local del Front
+
+Con la API arriba (en Docker o local):
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+El Front queda en http://localhost:3001. `next.config.ts` lee el `.env` de la raíz y deriva `NEXT_PUBLIC_JWT_SECRET` desde `JWT_SECRET`, así que no hace falta crear `web/.env`.
+
+Comandos del Front:
+
+```bash
+cd web
+pnpm dev
+pnpm build
+pnpm start
+pnpm lint
+```
 
 ### Carga inicial del CSV en local
 
@@ -548,9 +576,10 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - El guard confía en el payload firmado y no consulta la BD en cada request; un usuario borrado o un rol cambiado sigue vigente hasta rotar el secreto o emitir otro token.
 - `GET /auth/me` es una ruta adicional de verificación; no está en el enunciado. `GET /` sigue público.
 - El login responde con `Cache-Control: no-store`.
-- `.env` no se versiona; el evaluador debe copiar `.env.example`.
-- API en `3000`; el Front futuro usará `3001`.
-- Node 22 LTS (mínimo 20.19; recomendado 22.22.3 o superior). Docker usa `node:22-alpine`.
+- `.env` **se versiona intencionalmente** para que el evaluador no configure nada; contiene un secreto de demostración, no un secreto real.
+- `NEXT_PUBLIC_JWT_SECRET` queda expuesto al navegador por diseño del cliente (`NEXT_PUBLIC_*`); el riesgo se asume y se documenta.
+- API en `3000`; el Front en `3001`; el navegador usa `http://localhost:3000` para la API.
+- Node 22 LTS (mínimo 20.19; recomendado 22.22.3 o superior). La API usa `node:22-alpine`; el Front usa `node:22-slim`.
 - Prisma `7.10.1`. La migración inicial `init_catalog` crea las tablas del catálogo, usuarios y staging.
 - La autenticación JWT y el CRUD de productos están implementados. El modelo de datos, la migración y la carga inicial del CSV también.
 - La carga inicial es manual (`npm run load:csv` en local o `docker compose run --rm api npm run load:csv` en Docker); no se ejecuta al arrancar la API.
@@ -559,6 +588,12 @@ No se aceptan `sourceId`, `id`, `subCategoryId` ni `categoryId` en el body; se i
 - Si un producto existe y difiere, se actualiza con el CSV (el CSV es la fuente oficial). Las ediciones manuales pueden ser sobrescritas por una nueva carga.
 - Los usuarios existentes se restablecen a las credenciales documentadas.
 - No se implementa `POST /load`; la carga es solo por comando.
+- El Front usa Next.js `16.5.0`, React `19.3.1`, Tailwind `4.3.3` y pnpm `12.26.0`.
+- El Dockerfile de `web/` es solo de desarrollo: bind mount, `pnpm run dev` y hot reload; no es una imagen de producción.
+- Los servicios `db`, `api` y Adminer no se modificaron al agregar el Front.
+- `next.config.ts` desactiva `agentRules` y `experimental.agentUpgrade` para evitar que `next dev` genere o reescriba `web/AGENTS.md`.
+- El build de `web` usa `network: host` como workaround de DNS de este entorno; puede quitarse si Docker resuelve el registry.
+- `WATCHPACK_POLLING` solo aplica con `pnpm dev:webpack`; Turbopack no lo consume.
 
 ## Supuestos y decisiones del modelo de datos
 
@@ -591,7 +626,6 @@ Decisiones aplicadas al modelo y al saneamiento del CSV (detalle completo en `ia
 ## Fuera de alcance
 
 - CRUD de categorías/subcategorías.
-- Front Next.js.
 - Extras HU-E1 a HU-E3.
 
 ## Reiniciar desde cero
